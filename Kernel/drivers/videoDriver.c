@@ -1,4 +1,5 @@
 #include <videoDriver.h>
+#include <modernDos.h>
 
 struct vbe_mode_info_structure {
 	uint16_t attributes;		// deprecated, only bit 7 should be of interest to you, and it indicates the mode supports a linear frame buffer.
@@ -54,4 +55,14 @@ void drawRect(uint32_t hexColor, uint64_t x, uint64_t y, uint64_t width, uint64_
     for (uint64_t row = 0; row < height; row++)
         for (uint64_t col = 0; col < width; col++)
             putPixel(hexColor, x + col, y + row);
+}
+
+
+
+void drawChar(char c, uint32_t color, uint64_t x, uint64_t y) {
+    const unsigned char * glyph = modernDos_bmp[(unsigned char) c];
+    for (int row = 0; row < modernDos_inf.height; row++)
+        for (int col = 0; col < modernDos_inf.width; col++)
+            if (glyph[row] & (1 << col))
+                putPixel(color, x + col, y + row);
 }
