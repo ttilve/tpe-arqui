@@ -4,6 +4,8 @@
 #include <moduleLoader.h>
 #include <naiveConsole.h>
 
+#include <videoDriver.h>
+
 extern uint8_t text;
 extern uint8_t rodata;
 extern uint8_t data;
@@ -82,6 +84,11 @@ void * initializeKernelBinary()
 
 int main()
 {	
+	for (int y = 100; y < 200; y++)
+    	for (int x = 100; x < 200; x++)
+        	putPixel(0x00FF0000, x, y);
+
+
 	ncPrint("[Kernel Main]");
 	ncNewline();
 	ncPrint("  Sample code module at 0x");
