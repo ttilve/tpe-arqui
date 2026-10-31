@@ -1,0 +1,50 @@
+# syscalls
+
+Se llaman con int 80h. Convencion de Linux x86-64:
+
+- rax: numero de syscall
+- rdi, rsi, rdx, r10, r8, r9: argumentos 1 a 6
+- rax: valor de retorno (negativo = error)
+
+El kernel preserva todos los registros menos rax.
+
+fd: 0 = stdin (teclado), 1 = stdout (pantalla), 2 = stderr (pantalla, rojo)
+
+| #  | Nombre        | Argumentos                    | Retorno            |
+|----|---------------|-------------------------------|--------------------|
+| 0  | read          | fd, buf, count                | caracteres leidos  |
+| 1  | write         | fd, buf, count                | caracteres escritos|
+| 2  | get_time      | rtc_time_t *t                 | 0                  |
+| 3  | get_ticks     | -                             | ticks              |
+| 4  | sleep         | ms                            | 0                  |
+| 5  | clear_screen  | -                             | 0                  |
+| 6  | set_font_size | scale                         | 0 / -1             |
+| 7  | draw_rect     | x, y, width, height, color    | 0                  |
+| 8  | screen_info   | screen_t *s                   | 0                  |
+| 9  | key_state     | scancode                      | 1 apretada / 0     |
+| 10 | beep          | freq, ms                      | 0                  |
+| 11 | get_registers | registers_t *r                | 0 / -1 sin snapshot|
+| 12 | set_hash      | hash                          | 0                  |
+| 13 | get_hash      | -                             | hash               |
+
+Notas:
+- read no bloquea: si no hay teclas devuelve 0. getChar de la libc es el que espera.
+- get_time devuelve UTC.
+- color en formato 0xRRGGBB.
+
+```c
+typedef struct {
+    uint8_t seconds, minutes, hours, day, month;
+    uint16_t year;
+} rtc_time_t;
+
+typedef struct {
+    uint32_t width, height;
+} screen_t;
+
+typedef struct {
+    uint64_t rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp;
+    uint64_t r8, r9, r10, r11, r12, r13, r14, r15;
+    uint64_t rip, rflags;
+} registers_t;
+```
