@@ -1,5 +1,6 @@
 #include <videoDriver.h>
 #include <modernDos.h>
+#include <lib.h>
 
 struct vbe_mode_info_structure {
 	uint16_t attributes;		// deprecated, only bit 7 should be of interest to you, and it indicates the mode supports a linear frame buffer.
@@ -70,4 +71,18 @@ void drawChar(char c, uint32_t color, uint64_t x, uint64_t y, uint64_t scale) {
 void drawString(const char * str, uint32_t color, uint64_t x, uint64_t y, uint64_t scale) {
     for (int i = 0; str[i] != 0; i++)
         drawChar(str[i], color, x + i * modernDos_inf.width * scale, y, scale);
+}
+
+
+uint64_t getScreenWidth(void)  { return VBE_mode_info->width; }
+uint64_t getScreenHeight(void) { return VBE_mode_info->height; }
+uint64_t getCharWidth(void)    { return modernDos_inf.width; }
+uint64_t getCharHeight(void)   { return modernDos_inf.height; }
+
+void scrollUp(uint64_t pixels, uint32_t bgColor) {
+    uint8_t * fb = (uint8_t *)(uint64_t) VBE_mode_info->framebuffer;
+    uint64_t pitch  = VBE_mode_info->pitch;
+    uint64_t height = VBE_mode_info->height;
+    memcpy(fb, fb + pixels * pitch, (height - pixels) * pitch);
+    drawRect(bgColor, 0, height - pixels, VBE_mode_info->width, pixels);
 }

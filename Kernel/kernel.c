@@ -85,9 +85,12 @@ void * initializeKernelBinary()
 int main()
 {	
 	//drawRect(0x00FF0000, 100, 100, 600, 100);
-	drawString("Hola mundo, escala 1", 0x00FFFFFF, 50, 100, 1);
-	drawString("Escala 2", 0x0000FF00, 50, 150, 2);
-	drawString("Escala 3", 0x00FF0000, 50, 250, 3);
+	//drawString("Hola mundo, escala 1", 0x00FFFFFF, 50, 100, 1);
+	//drawString("Escala 2", 0x0000FF00, 50, 150, 2);
+	//drawString("Escala 3", 0x00FF0000, 50, 250, 3);
+	//consoleClear();
+	//consolePrint("consola funcionando\n", 0x00FFFFFF);
+	
 
 
 	ncPrint("[Kernel Main]");
