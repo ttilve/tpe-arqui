@@ -49,3 +49,9 @@ void putPixel(uint32_t hexColor, uint64_t x, uint64_t y) {
     framebuffer[offset+1]   =  (hexColor >> 8) & 0xFF; 
     framebuffer[offset+2]   =  (hexColor >> 16) & 0xFF;
 }
+
+void drawRect(uint32_t hexColor, uint64_t x, uint64_t y, uint64_t width, uint64_t height) {
+    for (uint64_t row = 0; row < height; row++)
+        for (uint64_t col = 0; col < width; col++)
+            putPixel(hexColor, x + col, y + row);
+}

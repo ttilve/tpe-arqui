@@ -4,5 +4,5 @@
 #include <stdint.h>
 
 void putPixel(uint32_t hexColor, uint64_t x, uint64_t y);
-
+void drawRect(uint32_t hexColor, uint64_t x, uint64_t y, uint64_t width, uint64_t height);
 #endif

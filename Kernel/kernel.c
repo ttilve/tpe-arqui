@@ -84,9 +84,7 @@ void * initializeKernelBinary()
 
 int main()
 {	
-	for (int y = 100; y < 200; y++)
-    	for (int x = 100; x < 200; x++)
-        	putPixel(0x00FF0000, x, y);
+	drawRect(0x00FF0000, 100, 100, 600, 100);
 
 
 	ncPrint("[Kernel Main]");
