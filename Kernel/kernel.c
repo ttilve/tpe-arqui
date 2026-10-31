@@ -85,10 +85,9 @@ void * initializeKernelBinary()
 int main()
 {	
 	//drawRect(0x00FF0000, 100, 100, 600, 100);
-	drawChar('H', 0x00FFFFFF, 200, 300);
-	drawChar('o', 0x00FFFFFF, 208, 300);
-	drawChar('l', 0x00FFFFFF, 216, 300);
-	drawChar('a', 0x00FFFFFF, 224, 300);
+	drawString("Hola mundo, escala 1", 0x00FFFFFF, 50, 100, 1);
+	drawString("Escala 2", 0x0000FF00, 50, 150, 2);
+	drawString("Escala 3", 0x00FF0000, 50, 250, 3);
 
 
 	ncPrint("[Kernel Main]");

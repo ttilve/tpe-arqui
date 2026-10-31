@@ -59,10 +59,15 @@ void drawRect(uint32_t hexColor, uint64_t x, uint64_t y, uint64_t width, uint64_
 
 
 
-void drawChar(char c, uint32_t color, uint64_t x, uint64_t y) {
+void drawChar(char c, uint32_t color, uint64_t x, uint64_t y, uint64_t scale) {
     const unsigned char * glyph = modernDos_bmp[(unsigned char) c];
     for (int row = 0; row < modernDos_inf.height; row++)
         for (int col = 0; col < modernDos_inf.width; col++)
             if (glyph[row] & (1 << col))
-                putPixel(color, x + col, y + row);
+                drawRect(color, x + col * scale, y + row * scale, scale, scale);
+}
+
+void drawString(const char * str, uint32_t color, uint64_t x, uint64_t y, uint64_t scale) {
+    for (int i = 0; str[i] != 0; i++)
+        drawChar(str[i], color, x + i * modernDos_inf.width * scale, y, scale);
 }
