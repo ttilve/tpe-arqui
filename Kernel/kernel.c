@@ -102,11 +102,15 @@ int main()
 
 	consolePrint("[Finished]", WHITE);
 
+	consoleNewline();
+
+	load_idt();
+
 	while (1) {
-	_hlt();
-	char c;
-	while ((c = keyboard_getChar()) != 0)
-		consolePutChar(c, WHITE);
+		_hlt();
+		char c;
+		while ((c = keyboard_getChar()) != 0)
+			consolePutChar(c, WHITE);
 	}
 	return 0;
 }	
