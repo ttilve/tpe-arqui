@@ -2,9 +2,9 @@
 #include <string.h>
 #include <lib.h>
 #include <moduleLoader.h>
-#include <naiveConsole.h>
-
+#include <console.h>
 #include <videoDriver.h>
+#define WHITE 0x00FFFFFF
 
 extern uint8_t text;
 extern uint8_t rodata;
@@ -37,6 +37,7 @@ void * getStackBase()
 
 void * initializeKernelBinary()
 {
+	consoleClear();
 	char buffer[10];
 
 	ncPrint("[x64BareBones]");
@@ -84,32 +85,24 @@ void * initializeKernelBinary()
 
 int main()
 {	
-	//drawRect(0x00FF0000, 100, 100, 600, 100);
-	//drawString("Hola mundo, escala 1", 0x00FFFFFF, 50, 100, 1);
-	//drawString("Escala 2", 0x0000FF00, 50, 150, 2);
-	//drawString("Escala 3", 0x00FF0000, 50, 250, 3);
-	//consoleClear();
-	//consolePrint("consola funcionando\n", 0x00FFFFFF);
 	
+	consolePrint("[Kernel Main]", WHITE);
+	consoleNewline();
+	consolePrint("  Sample code module at 0x", WHITE);
+	consolePrintHex((uint64_t)sampleCodeModuleAddress, WHITE);
+	consoleNewline();
+	consolePrint("  Calling the sample code module returned: ", WHITE);
+	consolePrintHex(((EntryPoint)sampleCodeModuleAddress)(), WHITE);
+	consoleNewline();
+	consoleNewline();
 
+	consolePrint("  Sample data module at 0x", WHITE);
+	consolePrintHex((uint64_t)sampleDataModuleAddress, WHITE);
+	consoleNewline();
+	consolePrint("  Sample data module contents: ", WHITE);
+	consolePrint((char*)sampleDataModuleAddress, WHITE);
+	consoleNewline();
 
-	ncPrint("[Kernel Main]");
-	ncNewline();
-	ncPrint("  Sample code module at 0x");
-	ncPrintHex((uint64_t)sampleCodeModuleAddress);
-	ncNewline();
-	ncPrint("  Calling the sample code module returned: ");
-	ncPrintHex(((EntryPoint)sampleCodeModuleAddress)());
-	ncNewline();
-	ncNewline();
-
-	ncPrint("  Sample data module at 0x");
-	ncPrintHex((uint64_t)sampleDataModuleAddress);
-	ncNewline();
-	ncPrint("  Sample data module contents: ");
-	ncPrint((char*)sampleDataModuleAddress);
-	ncNewline();
-
-	ncPrint("[Finished]");
+	consolePrint("[Finished]", WHITE);
 	return 0;
 }
