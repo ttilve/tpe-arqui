@@ -5,6 +5,7 @@
 #include <console.h>
 #include <videoDriver.h>
 #include <keyboard.h>
+#include <rtc.h>
 #define WHITE 0x00FFFFFF
 
 extern uint8_t text;
@@ -102,6 +103,22 @@ int main()
 
 	consolePrint("[Finished]", WHITE);
 
+	consoleNewline();
+
+	rtc_time_t t;
+	rtc_getTime(&t);
+	consolePrint("Fecha y hora (UTC): ", WHITE);
+	consolePrintDec(t.day, WHITE);
+	consolePutChar('/', WHITE);
+	consolePrintDec(t.month, WHITE);
+	consolePutChar('/', WHITE);
+	consolePrintDec(t.year, WHITE);
+	consolePutChar(' ', WHITE);
+	consolePrintDec(t.hours, WHITE);
+	consolePutChar(':', WHITE);
+	consolePrintDec(t.minutes, WHITE);
+	consolePutChar(':', WHITE);
+	consolePrintDec(t.seconds, WHITE);
 	consoleNewline();
 
 	load_idt();
