@@ -100,5 +100,19 @@ int main()
 	consoleNewline();
 
 	consolePrint("[Finished]", WHITE);
+
+	//prueba timer
+	load_idt();
+	consolePrint("IDT cargada\n", WHITE);
+	uint64_t last = 0;
+	while (1) {
+		_hlt();                              
+		if (seconds_elapsed() != last) {
+			last = seconds_elapsed();
+			consolePrint("Segundos: ", WHITE);
+			consolePrintDec(last, WHITE);
+			consoleNewline();
+		}
+	}
 	return 0;
-}
+}	
