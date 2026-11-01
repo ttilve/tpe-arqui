@@ -37,49 +37,45 @@ void * getStackBase()
 
 void * initializeKernelBinary()
 {
-	consoleClear();
+
 	char buffer[10];
 
-	ncPrint("[x64BareBones]");
-	ncNewline();
-
-	ncPrint("CPU Vendor:");
-	ncPrint(cpuVendor(buffer));
-	ncNewline();
-
-	ncPrint("[Loading modules]");
-	ncNewline();
 	void * moduleAddresses[] = {
 		sampleCodeModuleAddress,
 		sampleDataModuleAddress
 	};
-
 	loadModules(&endOfKernelBinary, moduleAddresses);
-	ncPrint("[Done]");
-	ncNewline();
-	ncNewline();
-
-	ncPrint("[Initializing kernel's binary]");
-	ncNewline();
-
 	clearBSS(&bss, &endOfKernel - &bss);
 
-	ncPrint("  text: 0x");
-	ncPrintHex((uint64_t)&text);
-	ncNewline();
-	ncPrint("  rodata: 0x");
-	ncPrintHex((uint64_t)&rodata);
-	ncNewline();
-	ncPrint("  data: 0x");
-	ncPrintHex((uint64_t)&data);
-	ncNewline();
-	ncPrint("  bss: 0x");
-	ncPrintHex((uint64_t)&bss);
-	ncNewline();
+	consoleClear();
 
-	ncPrint("[Done]");
-	ncNewline();
-	ncNewline();
+	consolePrint("[x64BareBones]", WHITE);
+	consoleNewline();
+
+	consolePrint("CPU Vendor:", WHITE);
+	consolePrint(cpuVendor(buffer), WHITE);
+	consoleNewline();
+
+	consolePrint("[Modules loaded]", WHITE);
+	consoleNewline();
+	consoleNewline();
+
+	consolePrint("[Kernel's binary]", WHITE);
+	consoleNewline();
+	consolePrint("  text: 0x", WHITE);
+	consolePrintHex((uint64_t)&text, WHITE);
+	consoleNewline();
+	consolePrint("  rodata: 0x", WHITE);
+	consolePrintHex((uint64_t)&rodata, WHITE);
+	consoleNewline();
+	consolePrint("  data: 0x", WHITE);
+	consolePrintHex((uint64_t)&data, WHITE);
+	consoleNewline();
+	consolePrint("  bss: 0x", WHITE);
+	consolePrintHex((uint64_t)&bss, WHITE);
+	consoleNewline();
+	consoleNewline();
+
 	return getStackBase();
 }
 
