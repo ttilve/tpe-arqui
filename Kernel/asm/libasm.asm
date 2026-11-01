@@ -1,4 +1,6 @@
 GLOBAL cpuVendor
+GLOBAL inb
+GLOBAL outb
 
 section .text
 	
@@ -24,4 +26,17 @@ cpuVendor:
 
 	mov rsp, rbp
 	pop rbp
+	ret
+
+
+inb:
+	mov dx, di          
+	in al, dx           
+	movzx eax, al       
+	ret
+
+outb:
+	mov dx, di
+	mov al, sil        
+	out dx, al
 	ret

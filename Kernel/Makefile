@@ -1,8 +1,8 @@
 include Makefile.inc
 
 KERNEL=kernel.bin
-SOURCES=$(wildcard *.c) $(wildcard drivers/*.c)
-SOURCES_ASM=$(wildcard asm/*.asm)
+SOURCES=$(wildcard *.c) $(wildcard drivers/*.c) $(wildcard interrupciones/*.c)
+SOURCES_ASM=$(wildcard asm/*.asm) $(wildcard interrupciones/*.asm)
 OBJECTS=$(SOURCES:.c=.o)
 OBJECTS_ASM=$(SOURCES_ASM:.asm=.o)
 LOADERSRC=loader.asm
@@ -25,6 +25,6 @@ $(LOADEROBJECT):
 	$(ASM) $(ASMFLAGS) $(LOADERSRC) -o $(LOADEROBJECT)
 
 clean:
-	rm -rf asm/*.o *.o drivers/*.o *.bin
+	rm -rf asm/*.o *.o drivers/*.o *.bin interrupciones/*.o *.bin
 
 .PHONY: all clean
