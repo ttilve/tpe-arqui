@@ -36,8 +36,10 @@ void load_idt(void) {
 
 	setup_IDT_entry(0x20, (uint64_t) &_irq00Handler);   
 
-	picMasterMask(0xFE);    
+    picMasterMask(0xFC);    // 1111 1100: IRQ0 (timer) e IRQ1 (teclado) habilitadas   
 	picSlaveMask(0xFF);     
+
+    setup_IDT_entry(0x21, (uint64_t) &_irq01Handler);   // IRQ1 → teclado
 
 	_sti();
 }

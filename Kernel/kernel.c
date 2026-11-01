@@ -4,6 +4,7 @@
 #include <moduleLoader.h>
 #include <console.h>
 #include <videoDriver.h>
+#include <keyboard.h>
 #define WHITE 0x00FFFFFF
 
 extern uint8_t text;
@@ -101,18 +102,11 @@ int main()
 
 	consolePrint("[Finished]", WHITE);
 
-	//prueba timer
-	load_idt();
-	consolePrint("IDT cargada\n", WHITE);
-	uint64_t last = 0;
 	while (1) {
-		_hlt();                              
-		if (seconds_elapsed() != last) {
-			last = seconds_elapsed();
-			consolePrint("Segundos: ", WHITE);
-			consolePrintDec(last, WHITE);
-			consoleNewline();
-		}
+	_hlt();
+	char c;
+	while ((c = keyboard_getChar()) != 0)
+		consolePutChar(c, WHITE);
 	}
 	return 0;
 }	

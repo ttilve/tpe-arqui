@@ -4,6 +4,7 @@ GLOBAL _hlt
 GLOBAL picMasterMask
 GLOBAL picSlaveMask
 GLOBAL _irq00Handler
+GLOBAL _irq01Handler
 
 EXTERN irqDispatcher
 
@@ -90,3 +91,7 @@ picSlaveMask:
 ; IRQ0: timer
 _irq00Handler:
 	irqHandlerMaster 0
+
+; IRQ1: teclado
+_irq01Handler:
+	irqHandlerMaster 1
