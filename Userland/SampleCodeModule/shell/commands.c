@@ -17,12 +17,14 @@ static void cmd_help(int argc, char * argv[]);
 static void cmd_clear(int argc, char * argv[]);
 static void cmd_time(int argc, char * argv[]);
 static void cmd_zoom(int argc, char * argv[]);
+static void cmd_args(int argc, char * argv[]);
 
 static command_t commands[] = {
 	{ "help",  "Muestra esta lista de comandos",          cmd_help  },
 	{ "clear", "Limpia la pantalla",                      cmd_clear },
 	{ "time",  "Muestra la fecha y hora (UTC-3)",         cmd_time  },
 	{ "zoom",  "zoom in | zoom out: tamano del texto",    cmd_zoom  },
+    { "args",  "Muestra como se separan los argumentos",  cmd_args  },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -107,4 +109,10 @@ static void cmd_zoom(int argc, char * argv[]) {
 		return;
 	}
 	sys_set_font_size(fontScale);
+}
+
+static void cmd_args(int argc, char * argv[]) {
+	printf("argc = %d\n", argc);
+	for (int i = 0; i < argc; i++)
+		printf("argv[%d] = [%s]\n", i, argv[i]);
 }
