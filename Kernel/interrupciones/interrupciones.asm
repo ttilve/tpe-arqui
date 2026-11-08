@@ -122,7 +122,8 @@ _syscallHandler:
 	mov rsi, rsp 			; rsi = tope de la pila (registros guardados)
 	call exceptionDispatcher
 
-	jmp $ 					; Queda el sistema aca, parado
+	popState    ; restaura los registros
+	iretq       ; lee el RIP y RSP que cambiamos y salta a la shell
 
 %endmacro		
 
