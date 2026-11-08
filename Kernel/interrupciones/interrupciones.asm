@@ -8,6 +8,7 @@ GLOBAL _irq01Handler
 
 GLOBAL _syscallHandler
 GLOBAL _exception0Handler
+GLOBAL _exception6Handler
 EXTERN syscallDispatcher
 
 EXTERN irqDispatcher
@@ -128,3 +129,7 @@ _syscallHandler:
 ; Excepcion 0: division por cero
 _exception0Handler:
 	exceptionHandler 0 ; Usa la macro que escribi arriba	 
+
+; Excepcion 6: codigo de operacion invalido
+_exception6Handler:
+	exceptionHandler 6

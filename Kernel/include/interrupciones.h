@@ -14,5 +14,6 @@ void _irq01Handler(void);
 
 void _syscallHandler(void);
 void _exception0Handler(void);
+void _exception6Handler(void);
 
 #endif
