@@ -83,6 +83,10 @@ void * initializeKernelBinary()
 
 int main(){
 	load_idt();
+	// PRUEBA TEMPORAL: provoca una division por cero (BORRAR)
+	volatile int a = 10;
+	volatile int cero = 0;
+	volatile int x = a / cero;
 
 	((EntryPoint)sampleCodeModuleAddress)();   // salta al userland 
 
