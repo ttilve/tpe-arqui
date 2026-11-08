@@ -81,53 +81,13 @@ void * initializeKernelBinary()
 	return getStackBase();
 }
 
-int main()
-{	
-	
-	consolePrint("[Kernel Main]", WHITE);
-	consoleNewline();
-	consolePrint("  Sample code module at 0x", WHITE);
-	consolePrintHex((uint64_t)sampleCodeModuleAddress, WHITE);
-	consoleNewline();
-	consolePrint("  Calling the sample code module returned: ", WHITE);
-	consolePrintHex(((EntryPoint)sampleCodeModuleAddress)(), WHITE);
-	consoleNewline();
-	consoleNewline();
-
-	consolePrint("  Sample data module at 0x", WHITE);
-	consolePrintHex((uint64_t)sampleDataModuleAddress, WHITE);
-	consoleNewline();
-	consolePrint("  Sample data module contents: ", WHITE);
-	consolePrint((char*)sampleDataModuleAddress, WHITE);
-	consoleNewline();
-
-	consolePrint("[Finished]", WHITE);
-
-	consoleNewline();
-
-	rtc_time_t t;
-	rtc_getTime(&t);
-	consolePrint("Fecha y hora (UTC): ", WHITE);
-	consolePrintDec(t.day, WHITE);
-	consolePutChar('/', WHITE);
-	consolePrintDec(t.month, WHITE);
-	consolePutChar('/', WHITE);
-	consolePrintDec(t.year, WHITE);
-	consolePutChar(' ', WHITE);
-	consolePrintDec(t.hours, WHITE);
-	consolePutChar(':', WHITE);
-	consolePrintDec(t.minutes, WHITE);
-	consolePutChar(':', WHITE);
-	consolePrintDec(t.seconds, WHITE);
-	consoleNewline();
-
+int main(){
 	load_idt();
 
-	while (1) {
+	((EntryPoint)sampleCodeModuleAddress)();   // salta al userland 
+
+	consolePrint("El userland termino.", WHITE);
+	while (1)
 		_hlt();
-		char c;
-		while ((c = keyboard_getChar()) != 0)
-			consolePutChar(c, WHITE);
-	}
 	return 0;
-}	
+}
