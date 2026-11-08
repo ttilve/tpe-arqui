@@ -1,0 +1,110 @@
+#include <commands.h>
+#include <stdio.h>
+#include <string.h>
+#include <syscalls.h>
+
+#define MIN_SCALE 1
+#define MAX_SCALE 4
+#define UTC_OFFSET (-3)
+
+typedef struct {
+	const char * name;
+	const char * description;
+	void (*function)(int argc, char * argv[]);
+} command_t;
+
+static void cmd_help(int argc, char * argv[]);
+static void cmd_clear(int argc, char * argv[]);
+static void cmd_time(int argc, char * argv[]);
+static void cmd_zoom(int argc, char * argv[]);
+
+static command_t commands[] = {
+	{ "help",  "Muestra esta lista de comandos",          cmd_help  },
+	{ "clear", "Limpia la pantalla",                      cmd_clear },
+	{ "time",  "Muestra la fecha y hora (UTC-3)",         cmd_time  },
+	{ "zoom",  "zoom in | zoom out: tamano del texto",    cmd_zoom  },
+};
+
+#define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
+
+static int fontScale = MIN_SCALE;
+
+int runCommand(int argc, char * argv[]) {
+	for (uint64_t i = 0; i < COMMAND_COUNT; i++) {
+		if (strcmp(argv[0], commands[i].name) == 0) {
+			commands[i].function(argc, argv);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static void cmd_help(int argc, char * argv[]) {
+	printf("Comandos disponibles:\n");
+	for (uint64_t i = 0; i < COMMAND_COUNT; i++)
+		printf("  %s - %s\n", commands[i].name, commands[i].description);
+}
+
+static void cmd_clear(int argc, char * argv[]) {
+	sys_clear_screen();
+}
+
+static int isLeapYear(int year) {
+	return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+static int daysInMonth(int month, int year) {
+	static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+	if (month == 2 && isLeapYear(year))
+		return 29;
+	return days[month - 1];
+}
+
+// El RTC da UTC: se pasa a UTC-3, corrigiendo el día si se cruza la medianoche.
+static void cmd_time(int argc, char * argv[]) {
+	rtc_time_t t;
+	sys_get_time(&t);
+
+	int hours = t.hours + UTC_OFFSET;
+	int day = t.day;
+	int month = t.month;
+	int year = t.year;
+
+	if (hours < 0) {
+		hours += 24;
+		day--;
+		if (day == 0) {
+			month--;
+			if (month == 0) {
+				month = 12;
+				year--;
+			}
+			day = daysInMonth(month, year);
+		}
+	}
+	printf("%02d/%02d/%d %02d:%02d:%02d (UTC-3)\n", day, month, year, hours, t.minutes, t.seconds);
+}
+
+static void cmd_zoom(int argc, char * argv[]) {
+	if (argc < 2) {
+		fprintf(STDERR, "Uso: zoom in | zoom out\n");
+		return;
+	}
+	if (strcmp(argv[1], "in") == 0) {
+		if (fontScale == MAX_SCALE) {
+			fprintf(STDERR, "Ya esta en el tamano maximo\n");
+			return;
+		}
+		fontScale++;
+	} else if (strcmp(argv[1], "out") == 0) {
+		if (fontScale == MIN_SCALE) {
+			fprintf(STDERR, "Ya esta en el tamano minimo\n");
+			return;
+		}
+		fontScale--;
+	} else {
+		fprintf(STDERR, "Uso: zoom in | zoom out\n");
+		return;
+	}
+	sys_set_font_size(fontScale);
+}
