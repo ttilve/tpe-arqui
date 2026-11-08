@@ -40,6 +40,7 @@ void load_idt(void) {
 	picSlaveMask(0xFF);     
 
     setup_IDT_entry(0x21, (uint64_t) &_irq01Handler);   // IRQ1 → teclado
+	setup_IDT_entry(0x80, (uint64_t) &_syscallHandler);  // int 80h → syscalls
 
 	_sti();
 }

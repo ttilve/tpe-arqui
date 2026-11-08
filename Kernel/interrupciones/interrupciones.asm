@@ -6,6 +6,9 @@ GLOBAL picSlaveMask
 GLOBAL _irq00Handler
 GLOBAL _irq01Handler
 
+GLOBAL _syscallHandler
+EXTERN syscallDispatcher
+
 EXTERN irqDispatcher
 
 SECTION .text
@@ -95,3 +98,15 @@ _irq00Handler:
 ; IRQ1: teclado
 _irq01Handler:
 	irqHandlerMaster 1
+
+; int 80h: syscalls
+; entrada: rax = numero de syscall: rdi, rsi, rdx, r10, r8 = argumentos
+; salida:  rax = valor de retorno
+_syscallHandler:
+	pushState
+	mov rcx, r10            ; 4to argumento: Linux lo pasa en r10, C lo espera en rcx
+	mov r9, rax             ; 6to argumento de syscallDispatcher: el numero de syscall
+	call syscallDispatcher
+	mov [rsp + 14*8], rax   ; piso el rax guardado con el valor de retorno
+	popState
+	iretq
