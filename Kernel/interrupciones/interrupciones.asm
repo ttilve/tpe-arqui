@@ -7,9 +7,11 @@ GLOBAL _irq00Handler
 GLOBAL _irq01Handler
 
 GLOBAL _syscallHandler
+GLOBAL _exception0Handler
 EXTERN syscallDispatcher
 
 EXTERN irqDispatcher
+EXTERN exceptionDispatcher
 
 SECTION .text
 
@@ -110,3 +112,19 @@ _syscallHandler:
 	mov [rsp + 14*8], rax   ; piso el rax guardado con el valor de retorno
 	popState
 	iretq
+
+; Handler generico de excepciones
+; El %1 es el numero que le pasamos (0 o 6)
+%macro exceptionHandler 1
+	pushState 				; Guarda los 15 registros en la pila 
+	mov rdi, %1 			; rdi = que excepcion fue
+	mov rsi, rsp 			; rsi = tope de la pila (registros guardados)
+	call exceptionDispatcher
+
+	jmp $ 					; Queda el sistema aca, parado
+
+%endmacro		
+
+; Excepcion 0: division por cero
+_exception0Handler:
+	exceptionHandler 0 ; Usa la macro que escribi arriba	 

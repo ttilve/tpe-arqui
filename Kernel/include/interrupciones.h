@@ -13,5 +13,6 @@ void _irq00Handler(void);
 void _irq01Handler(void);
 
 void _syscallHandler(void);
+void _exception0Handler(void);
 
 #endif
