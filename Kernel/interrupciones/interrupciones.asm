@@ -60,6 +60,7 @@ SECTION .text
 	pushState
 
 	mov rdi, %1          ; primer argumento de irqDispatcher: numero de IRQ
+	mov rsi, rsp 		 ; segundo argumento: el tope de la pila (de los registros guardados)
 	call irqDispatcher
 
 	mov al, 20h        

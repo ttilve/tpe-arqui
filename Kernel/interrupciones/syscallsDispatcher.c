@@ -7,6 +7,7 @@
 #include <rtc.h>
 #include <sound.h>
 #include <interrupciones.h>
+#include <registers.h>
 
 #define STDIN  0
 #define STDOUT 1
@@ -103,7 +104,7 @@ uint64_t syscallDispatcher(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, u
 		case 8:  return sys_screen_info((screen_t *) a1);
 		case 9:  return keyboard_isPressed(a1);
 		case 10: return sound_beep(a1, a2);
-		case 11: return -1;           // get_registers: Fase 4
+		case 11: return getRegisters((registers_t *) a1);    // get_registers
 		case 12: targetHash = a1; return 0;
 		case 13: return targetHash;
 		case 14: return sys_draw_text(a1, a2, (const char *) a3, a4, a5);
