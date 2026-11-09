@@ -64,6 +64,23 @@ static int64_t sys_draw_rect(uint64_t x, uint64_t y, uint64_t w, uint64_t h, uin
 	return 0;
 }
 
+// dibuja str en (x, y) con la fuente del kernel; corta los caracteres que no entran
+static int64_t sys_draw_text(uint64_t x, uint64_t y, const char * str, uint64_t color, uint64_t scale) {
+	if (scale < 1 || scale > 4)
+		return -1;
+	uint64_t cw = getCharWidth() * scale;
+	uint64_t ch = getCharHeight() * scale;
+	if (y + ch > getScreenHeight())
+		return -1;
+	uint64_t i = 0;
+	while (str[i] != 0 && x + cw <= getScreenWidth()) {
+		drawChar(str[i], color, x, y, scale);
+		x += cw;
+		i++;
+	}
+	return i;
+}
+
 static int64_t sys_screen_info(screen_t * s) {
 	s->width = getScreenWidth();
 	s->height = getScreenHeight();
@@ -90,6 +107,7 @@ uint64_t syscallDispatcher(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, u
 		case 11: return getRegisters((registers_t *) a1);    // get_registers
 		case 12: targetHash = a1; return 0;
 		case 13: return targetHash;
-		default: return -1;           						 // syscall inexistente
+		case 14: return sys_draw_text(a1, a2, (const char *) a3, a4, a5);
+		default: return -1;           // syscall inexistente
 	}
 }

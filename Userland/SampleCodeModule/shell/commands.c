@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <syscalls.h>
+#include <snake.h>
 
 #define MIN_SCALE 1
 #define MAX_SCALE 4
@@ -28,6 +29,7 @@ static void cmd_div0(int argc, char * argv[]);
 static void cmd_invop(int argc, char * argv[]);
 static void cmd_regs(int argc, char * argv[]);
 static void cmd_beep(int argc, char * argv[]);
+static void cmd_snake(int argc, char * argv[]);
 
 
 static command_t commands[] = {
@@ -40,6 +42,7 @@ static command_t commands[] = {
 	{ "invop", "Provoca un codigo de operacion invalido", cmd_invop },
 	{ "regs",  "Muestra los registros guardados con F1",  cmd_regs  },
 	{ "beep",  "beep [freq] [ms]: suena el parlante",     cmd_beep  },
+	{ "snake", "Juego de la vibora (ESC para salir)",     cmd_snake },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -176,4 +179,8 @@ static void cmd_beep(int argc, char * argv[]) {
 	}
 	if (sys_beep(freq, ms) < 0)
 		fprintf(STDERR, "Frecuencia invalida: tiene que estar entre 20 y 20000 Hz\n");
+}
+
+static void cmd_snake(int argc, char * argv[]) {
+	snake_run();
 }
