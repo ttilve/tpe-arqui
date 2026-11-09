@@ -33,6 +33,14 @@
 #define COLOR_FOOD   0xFF3030
 #define COLOR_TEXT   0xFFFFFF
 
+// sonidos (Hz y ms)
+#define FREQ_EAT 880
+#define MS_EAT   60
+#define MS_NOTE  150
+
+static const uint64_t loseMelody[] = { 440, 330, 220 };         // descendente
+static const uint64_t winMelody[]  = { 523, 659, 784, 1047 };   // Do Mi Sol Do
+
 // resultado de cada paso y de cada partida
 #define ALIVE 0
 #define LOST  1
@@ -215,6 +223,7 @@ static int step(void) {
 	occupy(newHead, 1, COLOR_HEAD);
 
 	if (ate) {
+		sys_beep(FREQ_EAT, MS_EAT);     // no bloquea: el juego sigue mientras suena
 		score++;
 		drawScore();
 		if (snake.len == MAX_LEN)
@@ -253,12 +262,25 @@ static void drawCentered(const char * s, uint64_t y) {
 	sys_draw_text(x, y, s, COLOR_TEXT, TEXT_SCALE);
 }
 
+// la partida ya termino: aca si se espera entre nota y nota
+static void playMelody(const uint64_t * notes, int count) {
+	for (int i = 0; i < count; i++) {
+		sys_beep(notes[i], MS_NOTE);
+		sys_sleep(MS_NOTE);
+	}
+}
+
 // muestra el resultado y espera ENTER (otra partida) o ESC (salir)
 static int askPlayAgain(int result) {
 	uint64_t y = offsetY + (ROWS * cell) / 2 - TEXT_H * 2;
 	sys_draw_rect(offsetX, y - TEXT_H / 2, COLS * cell, TEXT_H * 4, COLOR_BG);
 	drawCentered(result == WON ? "GANASTE!" : "FIN DEL JUEGO", y);
 	drawCentered("ENTER: jugar de nuevo   ESC: salir", y + TEXT_H * 2);
+
+	if (result == WON)
+		playMelody(winMelody, sizeof(winMelody) / sizeof(winMelody[0]));
+	else
+		playMelody(loseMelody, sizeof(loseMelody) / sizeof(loseMelody[0]));
 
 	while (1) {
 		if (sys_key_state(KEY_ENTER))
@@ -287,6 +309,7 @@ void snake_run(void) {
 		again = result != QUIT && askPlayAgain(result);
 	}
 
+	sys_beep(0, 0);     // corta cualquier sonido que haya quedado
 	flushKeyboard();
 	sys_clear_screen();
 }
