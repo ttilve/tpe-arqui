@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <syscalls.h>
+#include <snake.h>
 
 // Estan en asm/exceptions.asm
 void invalidOpcode(void);
@@ -27,6 +28,7 @@ static void cmd_args(int argc, char * argv[]);
 static void cmd_div0(int argc, char * argv[]);
 static void cmd_invop(int argc, char * argv[]);
 static void cmd_beep(int argc, char * argv[]);
+static void cmd_snake(int argc, char * argv[]);
 
 
 static command_t commands[] = {
@@ -38,6 +40,7 @@ static command_t commands[] = {
 	{ "div0",  "Provoca una division por cero",           cmd_div0  },
 	{ "invop", "Provoca un codigo de operacion invalido", cmd_invop },
 	{ "beep",  "beep [freq] [ms]: suena el parlante",     cmd_beep  },
+	{ "snake", "Juego de la vibora (ESC para salir)",     cmd_snake },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -148,4 +151,8 @@ static void cmd_beep(int argc, char * argv[]) {
 	}
 	if (sys_beep(freq, ms) < 0)
 		fprintf(STDERR, "Frecuencia invalida: tiene que estar entre 20 y 20000 Hz\n");
+}
+
+static void cmd_snake(int argc, char * argv[]) {
+	snake_run();
 }
