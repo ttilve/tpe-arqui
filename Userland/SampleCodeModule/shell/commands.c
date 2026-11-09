@@ -3,10 +3,6 @@
 #include <string.h>
 #include <syscalls.h>
 
-// Estan en asm/exceptions.asm
-void invalidOpcode(void);
-void divisionByZero(void);
-
 #define MIN_SCALE 1
 #define MAX_SCALE 4
 #define UTC_OFFSET (-3)
@@ -19,6 +15,10 @@ typedef struct {
 	void (*function)(int argc, char * argv[]);
 } command_t;
 
+// Estas dos funciones no pueden ser static porque se usan en otro archivo (exceptions.asm en Userland)
+void invalidOpcode(void);
+void divisionByZero(void);
+
 static void cmd_help(int argc, char * argv[]);
 static void cmd_clear(int argc, char * argv[]);
 static void cmd_time(int argc, char * argv[]);
@@ -26,6 +26,7 @@ static void cmd_zoom(int argc, char * argv[]);
 static void cmd_args(int argc, char * argv[]);
 static void cmd_div0(int argc, char * argv[]);
 static void cmd_invop(int argc, char * argv[]);
+static void cmd_regs(int argc, char * argv[]);
 static void cmd_beep(int argc, char * argv[]);
 
 
@@ -37,6 +38,7 @@ static command_t commands[] = {
     { "args",  "Muestra como se separan los argumentos",  cmd_args  },
 	{ "div0",  "Provoca una division por cero",           cmd_div0  },
 	{ "invop", "Provoca un codigo de operacion invalido", cmd_invop },
+	{ "regs",  "Muestra los registros guardados con F1",  cmd_regs  },
 	{ "beep",  "beep [freq] [ms]: suena el parlante",     cmd_beep  },
 };
 
@@ -136,6 +138,32 @@ static void cmd_div0(int argc, char * argv[]) {
 
 static void cmd_invop(int argc, char * argv[]) {
 	invalidOpcode();
+}
+
+static void cmd_regs(int argc, char * argv[]) {
+	registers_t r;                         // Aca el kernel va a copiar el snapshot
+	if (sys_get_registers(&r) == -1) {
+		fprintf(STDERR, "No hay registros guardados: apreta F1 primero\n");
+		return;
+	}
+	printf("RAX: 0x%lx\n", r.rax);
+	printf("RBX: 0x%lx\n", r.rbx);
+	printf("RCX: 0x%lx\n", r.rcx);
+	printf("RDX: 0x%lx\n", r.rdx);
+	printf("RSI: 0x%lx\n", r.rsi);
+	printf("RDI: 0x%lx\n", r.rdi);
+	printf("RBP: 0x%lx\n", r.rbp);
+	printf("RSP: 0x%lx\n", r.rsp);
+	printf("R8 : 0x%lx\n", r.r8);
+	printf("R9 : 0x%lx\n", r.r9);
+	printf("R10: 0x%lx\n", r.r10);
+	printf("R11: 0x%lx\n", r.r11);
+	printf("R12: 0x%lx\n", r.r12);
+	printf("R13: 0x%lx\n", r.r13);
+	printf("R14: 0x%lx\n", r.r14);
+	printf("R15: 0x%lx\n", r.r15);
+	printf("RIP: 0x%lx\n", r.rip);
+	printf("RFLAGS: 0x%lx\n", r.rflags);
 }
 
 // beep no bloquea: el prompt vuelve enseguida y el timer apaga el sonido

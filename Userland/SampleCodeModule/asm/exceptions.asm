@@ -9,7 +9,7 @@ section .text
 divisionByZero:
     mov rax, 10     ; dividendo
     mov rcx, 0      ; divisor
-    div rcx         ; rax / rcx (divisor es 0, deberia saltar la excepcion)
+    div rcx         ; rax / rcx (el divisor es 0, deberia saltar la excepcion)
     ret
 
 ; Ejecuta ud2: se supone que es una funcion que Intel define como siempre INVALIDA para probar estos casos

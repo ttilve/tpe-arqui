@@ -4,6 +4,7 @@
 #define KBD_DATA_PORT   0x60
 #define RELEASE_BIT     0x80
 #define EXTENDED_PREFIX 0xE0
+#define F1 0x3B	// Es el scancode de la tecla F1
 
 #define LSHIFT    0x2A
 #define RSHIFT    0x36
@@ -49,7 +50,7 @@ static uint8_t isLetter(char c) {
 	return c >= 'a' && c <= 'z';
 }
 
-void keyboard_handler(void) {
+void keyboard_handler(stackRegisters_t * regs) {
 	uint8_t scancode = inb(KBD_DATA_PORT);
 
 	if (scancode == EXTENDED_PREFIX)        
@@ -59,6 +60,12 @@ void keyboard_handler(void) {
 	uint8_t key = scancode & ~RELEASE_BIT;  
 
 	pressed[key] = !released;
+
+	// F1 guarda una copia de los registros en el momento que se apreto
+	if (key == F1 && !released) {
+		saveRegisters(regs);
+		return;
+	}
 
 	if (key == LSHIFT || key == RSHIFT) {
 		shift = !released;
