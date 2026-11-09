@@ -22,7 +22,7 @@ fd: 0 = stdin (teclado), 1 = stdout (pantalla), 2 = stderr (pantalla, rojo)
 | 7  | draw_rect     | x, y, width, height, color    | 0                  |
 | 8  | screen_info   | screen_t *s                   | 0                  |
 | 9  | key_state     | scancode                      | 1 apretada / 0     |
-| 10 | beep          | freq, ms                      | 0                  |
+| 10 | beep          | freq, ms                      | 0 / -1             |
 | 11 | get_registers | registers_t *r                | 0 / -1 sin snapshot|
 | 12 | set_hash      | hash                          | 0                  |
 | 13 | get_hash      | -                             | hash               |
@@ -30,6 +30,9 @@ fd: 0 = stdin (teclado), 1 = stdout (pantalla), 2 = stderr (pantalla, rojo)
 Notas:
 - read no bloquea: si no hay teclas devuelve 0. getChar de la libc es el que espera.
 - get_time devuelve UTC.
+- beep no bloquea: prende el parlante y vuelve enseguida; el timer lo apaga despues de ms
+  (precision de un tick, ~55 ms). Un beep nuevo reemplaza al anterior. freq 0 o ms 0 apaga el
+  sonido. freq valida: 20 a 20000 Hz.
 - color en formato 0xRRGGBB.
 
 ```c
