@@ -7,29 +7,36 @@
 #define ROWS 30
 #define MAX_LEN (COLS * ROWS)
 #define START_LEN 4
+#define MAX_PLAYERS 2
 
 // scancodes
 #define KEY_ESC   0x01
+#define KEY_1     0x02
+#define KEY_2     0x03
 #define KEY_ENTER 0x1C
 #define KEY_UP    0x48
 #define KEY_DOWN  0x50
 #define KEY_LEFT  0x4B
 #define KEY_RIGHT 0x4D
+#define KEY_W     0x11
+#define KEY_A     0x1E
+#define KEY_S     0x1F
+#define KEY_D     0x20
 
 #define TICKS_PER_MOVE 3    // 18 ticks por segundo: 6 pasos por segundo
 
 // fuente del kernel: 8x15 pixeles por caracter, por la escala (ver Docs/syscalls.md)
 #define CHAR_W 8
 #define CHAR_H 15
-#define TEXT_SCALE 2
+#define TEXT_SCALE  2
+#define TITLE_SCALE 4
 #define TEXT_W (CHAR_W * TEXT_SCALE)
 #define TEXT_H (CHAR_H * TEXT_SCALE)
 #define HUD_HEIGHT (TEXT_H + 10)    // franja de arriba para el puntaje
+#define SCORE_DIGITS 4              // lugar reservado para el numero
 
 #define COLOR_BG     0x000000
 #define COLOR_BORDER 0x808080
-#define COLOR_BODY   0x00C000
-#define COLOR_HEAD   0x80FF80
 #define COLOR_FOOD   0xFF3030
 #define COLOR_TEXT   0xFFFFFF
 
@@ -43,9 +50,8 @@ static const uint64_t winMelody[]  = { 523, 659, 784, 1047 };   // Do Mi Sol Do
 
 // resultado de cada paso y de cada partida
 #define ALIVE 0
-#define LOST  1
-#define WON   2
-#define QUIT  3
+#define OVER  1
+#define QUIT  2
 
 typedef struct {
 	int x, y;
@@ -57,12 +63,25 @@ typedef struct {
 	int len;
 	point_t dir;            // hacia donde se movio en el ultimo paso
 	point_t nextDir;        // lo que pidio el jugador para el proximo paso
-} snake_t;
+	uint64_t score;
+	uint64_t scoreX;        // donde se dibuja su puntaje
+	// configuracion fija de cada jugador
+	uint8_t keyUp, keyDown, keyLeft, keyRight;
+	uint32_t colorBody, colorHead;
+	const char * name;
+} player_t;
 
-static snake_t snake;
+static player_t players[MAX_PLAYERS] = {
+	{ .keyUp = KEY_UP, .keyDown = KEY_DOWN, .keyLeft = KEY_LEFT, .keyRight = KEY_RIGHT,
+	  .colorBody = 0x00C000, .colorHead = 0x80FF80, .name = "Flechas" },
+	{ .keyUp = KEY_W, .keyDown = KEY_S, .keyLeft = KEY_A, .keyRight = KEY_D,
+	  .colorBody = 0x2060FF, .colorHead = 0x80B0FF, .name = "WASD" },
+};
+
+static int numPlayers;
+static int winner;      // indice del ganador; -1 si perdio (1 jugador) o empate (2 jugadores)
 static uint8_t occupied[ROWS][COLS];   // 1 si hay vibora en la celda: choques en O(1)
 static point_t food;
-static uint64_t score;
 static uint64_t seed;
 
 // tamano de cada celda en pixeles y donde arranca la grilla en la pantalla
@@ -70,7 +89,6 @@ static uint64_t cell;
 static uint64_t offsetX;
 static uint64_t offsetY;
 static uint64_t border;
-static uint64_t scoreX;     // donde se dibuja el numero del puntaje
 static uint64_t textY;
 
 // generador congruencial lineal: seed = seed * A + C
@@ -91,9 +109,30 @@ static void uintToStr(uint64_t value, char * buf) {
 	buf[n] = 0;
 }
 
+static int samePoint(point_t a, point_t b) {
+	return a.x == b.x && a.y == b.y;
+}
+
+static int isInside(point_t p) {
+	return p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS;
+}
+
 static void drawCell(point_t p, uint32_t color) {
 	// deja 1 pixel de separacion entre celdas
 	sys_draw_rect(offsetX + p.x * cell + 1, offsetY + p.y * cell + 1, cell - 2, cell - 2, color);
+}
+
+static void drawCentered(const char * s, uint64_t y, uint64_t scale, uint32_t color) {
+	uint64_t w = strlen(s) * CHAR_W * scale;
+	uint64_t gridW = COLS * cell;
+	uint64_t x = w < gridW ? offsetX + (gridW - w) / 2 : offsetX;
+	sys_draw_text(x, y, s, color, scale);
+}
+
+// espera a que se suelte la tecla, para que no la tome la pantalla siguiente
+static void waitRelease(uint8_t scancode) {
+	while (sys_key_state(scancode))
+		sys_sleep(1);
 }
 
 // tamano de celda segun la pantalla, dejando lugar arriba para el puntaje
@@ -109,26 +148,46 @@ static void initLayout(void) {
 	offsetY = HUD_HEIGHT + (s.height - HUD_HEIGHT - ROWS * cell) / 2;
 	border = cell / 4;
 	textY = offsetY - border - TEXT_H - 4;
-	scoreX = offsetX + strlen("Puntaje: ") * TEXT_W;
 }
 
-static void drawScore(void) {
+static void drawScore(player_t * p) {
 	char buf[21];
-	uintToStr(score, buf);
+	uintToStr(p->score, buf);
 	// el texto tiene fondo transparente: primero se borra el numero anterior
-	sys_draw_rect(scoreX, textY, 10 * TEXT_W, TEXT_H, COLOR_BG);
-	sys_draw_text(scoreX, textY, buf, COLOR_TEXT, TEXT_SCALE);
+	sys_draw_rect(p->scoreX, textY, SCORE_DIGITS * TEXT_W, TEXT_H, COLOR_BG);
+	sys_draw_text(p->scoreX, textY, buf, p->colorHead, TEXT_SCALE);
+}
+
+// 1 jugador: "Puntaje" a la izquierda. 2 jugadores: cada uno arriba de su lado
+static void drawHud(void) {
+	const char * help = "ESC: menu";
+	uint64_t gridRight = offsetX + COLS * cell;
+
+	if (numPlayers == 1) {
+		sys_draw_text(offsetX, textY, "Puntaje: ", COLOR_TEXT, TEXT_SCALE);
+		players[0].scoreX = offsetX + strlen("Puntaje: ") * TEXT_W;
+		sys_draw_text(gridRight - strlen(help) * TEXT_W, textY, help, COLOR_TEXT, TEXT_SCALE);
+	} else {
+		// WASD arranca a la izquierda y Flechas a la derecha
+		player_t * left = &players[1];
+		player_t * right = &players[0];
+		sys_draw_text(offsetX, textY, left->name, left->colorHead, TEXT_SCALE);
+		left->scoreX = offsetX + (strlen(left->name) + 1) * TEXT_W;
+
+		uint64_t rightX = gridRight - (strlen(right->name) + 1 + SCORE_DIGITS) * TEXT_W;
+		sys_draw_text(rightX, textY, right->name, right->colorHead, TEXT_SCALE);
+		right->scoreX = rightX + (strlen(right->name) + 1) * TEXT_W;
+
+		drawCentered(help, textY, TEXT_SCALE, COLOR_TEXT);
+	}
+	for (int i = 0; i < numPlayers; i++)
+		drawScore(&players[i]);
 }
 
 static void drawBoard(void) {
 	sys_clear_screen();
 	sys_draw_rect(offsetX - border, offsetY - border, COLS * cell + 2 * border, ROWS * cell + 2 * border, COLOR_BORDER);
 	sys_draw_rect(offsetX, offsetY, COLS * cell, ROWS * cell, COLOR_BG);
-
-	const char * help = "ESC: salir";
-	sys_draw_text(offsetX, textY, "Puntaje: ", COLOR_TEXT, TEXT_SCALE);
-	sys_draw_text(offsetX + COLS * cell - strlen(help) * TEXT_W, textY, help, COLOR_TEXT, TEXT_SCALE);
-	drawScore();
 }
 
 static void occupy(point_t p, uint8_t value, uint32_t color) {
@@ -136,27 +195,45 @@ static void occupy(point_t p, uint8_t value, uint32_t color) {
 	drawCell(p, color);
 }
 
-// vibora horizontal en el centro, mirando a la derecha
-static void initSnake(void) {
+// pone la vibora con la cabeza en (x, y) mirando hacia (dx, dy); el cuerpo queda atras
+static void initPlayer(player_t * p, int x, int y, int dx, int dy) {
+	p->len = START_LEN;
+	p->head = START_LEN - 1;
+	for (int i = 0; i < START_LEN; i++) {
+		int back = START_LEN - 1 - i;   // cuantas celdas atras de la cabeza
+		p->body[i].x = x - dx * back;
+		p->body[i].y = y - dy * back;
+		occupy(p->body[i], 1, i == p->head ? p->colorHead : p->colorBody);
+	}
+	p->dir.x = dx;
+	p->dir.y = dy;
+	p->nextDir = p->dir;
+	p->score = 0;
+}
+
+static void initPlayers(void) {
 	for (int y = 0; y < ROWS; y++)
 		for (int x = 0; x < COLS; x++)
 			occupied[y][x] = 0;
 
-	snake.len = START_LEN;
-	snake.head = START_LEN - 1;
-	for (int i = 0; i < START_LEN; i++) {
-		snake.body[i].x = COLS / 2 - (START_LEN - 1) + i;
-		snake.body[i].y = ROWS / 2;
-		occupy(snake.body[i], 1, i == snake.head ? COLOR_HEAD : COLOR_BODY);
+	if (numPlayers == 1) {
+		initPlayer(&players[0], COLS / 2, ROWS / 2, 1, 0);
+	} else {
+		initPlayer(&players[0], COLS * 3 / 4, ROWS * 2 / 3, -1, 0);    // Flechas, a la derecha
+		initPlayer(&players[1], COLS / 4, ROWS / 3, 1, 0);             // WASD, a la izquierda
 	}
-	snake.dir.x = 1;
-	snake.dir.y = 0;
-	snake.nextDir = snake.dir;
+}
+
+static int freeCells(void) {
+	int used = 0;
+	for (int i = 0; i < numPlayers; i++)
+		used += players[i].len;
+	return MAX_LEN - used;
 }
 
 // elige al azar la k-esima celda libre: siempre termina, aunque la grilla este casi llena
 static void placeFood(void) {
-	uint64_t k = nextRandom() % (MAX_LEN - snake.len);
+	uint64_t k = nextRandom() % freeCells();
 	for (int y = 0; y < ROWS; y++) {
 		for (int x = 0; x < COLS; x++) {
 			if (occupied[y][x])
@@ -173,71 +250,116 @@ static void placeFood(void) {
 }
 
 // no deja girar 180 grados: la cabeza se meteria en el cuello
-static void setDir(int dx, int dy) {
-	if (dx == -snake.dir.x && dy == -snake.dir.y)
+static void setDir(player_t * p, int dx, int dy) {
+	if (dx == -p->dir.x && dy == -p->dir.y)
 		return;
-	snake.nextDir.x = dx;
-	snake.nextDir.y = dy;
+	p->nextDir.x = dx;
+	p->nextDir.y = dy;
 }
 
 static void readInput(void) {
-	if (sys_key_state(KEY_UP))
-		setDir(0, -1);
-	if (sys_key_state(KEY_DOWN))
-		setDir(0, 1);
-	if (sys_key_state(KEY_LEFT))
-		setDir(-1, 0);
-	if (sys_key_state(KEY_RIGHT))
-		setDir(1, 0);
+	for (int i = 0; i < numPlayers; i++) {
+		player_t * p = &players[i];
+		if (sys_key_state(p->keyUp))
+			setDir(p, 0, -1);
+		if (sys_key_state(p->keyDown))
+			setDir(p, 0, 1);
+		if (sys_key_state(p->keyLeft))
+			setDir(p, -1, 0);
+		if (sys_key_state(p->keyRight))
+			setDir(p, 1, 0);
+	}
 }
 
-static int isInside(point_t p) {
-	return p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS;
+static void freeTail(player_t * p) {
+	int tail = (p->head - p->len + 1 + MAX_LEN) % MAX_LEN;
+	occupy(p->body[tail], 0, COLOR_BG);
+	p->len--;
 }
 
-// avanza un paso. Si come, la cola no se mueve y la vibora crece
+static void advance(player_t * p, point_t newHead) {
+	point_t oldHead = p->body[p->head];
+	p->head = (p->head + 1) % MAX_LEN;
+	p->body[p->head] = newHead;
+	p->len++;
+	occupy(oldHead, 1, p->colorBody);
+	occupy(newHead, 1, p->colorHead);
+}
+
+// grilla llena: con 1 jugador gana; con 2 gana el de mas puntaje
+static int bestByScore(void) {
+	if (numPlayers == 1)
+		return 0;
+	if (players[0].score == players[1].score)
+		return -1;
+	return players[0].score > players[1].score ? 0 : 1;
+}
+
+// avanza un paso a todos los jugadores a la vez.
+// Primero se calcula todo y recien despues se mueve: ninguno tiene ventaja por ir primero
 static int step(void) {
-	snake.dir = snake.nextDir;
-	point_t oldHead = snake.body[snake.head];
-	point_t newHead = { oldHead.x + snake.dir.x, oldHead.y + snake.dir.y };
+	point_t newHead[MAX_PLAYERS];
+	int ate[MAX_PLAYERS];
+	int dead[MAX_PLAYERS];
 
-	if (!isInside(newHead))
-		return LOST;
-
-	int ate = newHead.x == food.x && newHead.y == food.y;
-	if (!ate) {
-		// la cola se libera antes de chequear el choque:
-		// la cabeza puede entrar en la celda que la cola deja libre
-		int tail = (snake.head - snake.len + 1 + MAX_LEN) % MAX_LEN;
-		occupy(snake.body[tail], 0, COLOR_BG);
-		snake.len--;
+	// 1. cabezas nuevas
+	for (int i = 0; i < numPlayers; i++) {
+		player_t * p = &players[i];
+		p->dir = p->nextDir;
+		point_t h = p->body[p->head];
+		newHead[i].x = h.x + p->dir.x;
+		newHead[i].y = h.y + p->dir.y;
+		ate[i] = samePoint(newHead[i], food);
 	}
 
-	if (occupied[newHead.y][newHead.x])
-		return LOST;
+	// 2. si no comio, la cola se libera antes de chequear choques:
+	//    se puede entrar en la celda que una cola deja libre
+	for (int i = 0; i < numPlayers; i++)
+		if (!ate[i])
+			freeTail(&players[i]);
 
-	snake.head = (snake.head + 1) % MAX_LEN;
-	snake.body[snake.head] = newHead;
-	snake.len++;
-	occupy(oldHead, 1, COLOR_BODY);
-	occupy(newHead, 1, COLOR_HEAD);
+	// 3. choques, todos antes de mover a nadie
+	int anyDead = 0;
+	for (int i = 0; i < numPlayers; i++) {
+		dead[i] = !isInside(newHead[i]) || occupied[newHead[i].y][newHead[i].x];
+		anyDead |= dead[i];
+	}
+	if (numPlayers == 2 && samePoint(newHead[0], newHead[1])) {   // cabeza contra cabeza
+		dead[0] = dead[1] = 1;
+		anyDead = 1;
+	}
 
-	if (ate) {
-		sys_beep(FREQ_EAT, MS_EAT);     // no bloquea: el juego sigue mientras suena
-		score++;
-		drawScore();
-		if (snake.len == MAX_LEN)
-			return WON;
-		placeFood();
+	// 4. si murio uno gana el otro; si murieron los dos es empate
+	if (anyDead) {
+		winner = -1;
+		if (numPlayers == 2 && dead[0] != dead[1])
+			winner = dead[0] ? 1 : 0;
+		return OVER;
+	}
+
+	for (int i = 0; i < numPlayers; i++)
+		advance(&players[i], newHead[i]);
+
+	for (int i = 0; i < numPlayers; i++) {
+		if (ate[i]) {
+			sys_beep(FREQ_EAT, MS_EAT);     // no bloquea: el juego sigue mientras suena
+			players[i].score++;
+			drawScore(&players[i]);
+			if (freeCells() == 0) {
+				winner = bestByScore();
+				return OVER;
+			}
+			placeFood();
+		}
 	}
 	return ALIVE;
 }
 
 // juega una partida y devuelve como termino
 static int playRound(void) {
-	score = 0;
 	drawBoard();
-	initSnake();
+	initPlayers();
+	drawHud();      // despues de initPlayers, con los puntajes en 0
 	placeFood();
 
 	uint64_t lastMove = sys_get_ticks();
@@ -246,20 +368,12 @@ static int playRound(void) {
 			return QUIT;
 		readInput();
 		if (sys_get_ticks() - lastMove >= TICKS_PER_MOVE) {
-			int result = step();
-			if (result != ALIVE)
-				return result;
+			if (step() == OVER)
+				return OVER;
 			lastMove = sys_get_ticks();
 		}
 		sys_sleep(1);       // duerme hasta el proximo tick
 	}
-}
-
-static void drawCentered(const char * s, uint64_t y) {
-	uint64_t w = strlen(s) * TEXT_W;
-	uint64_t gridW = COLS * cell;
-	uint64_t x = w < gridW ? offsetX + (gridW - w) / 2 : offsetX;
-	sys_draw_text(x, y, s, COLOR_TEXT, TEXT_SCALE);
 }
 
 // la partida ya termino: aca si se espera entre nota y nota
@@ -270,14 +384,26 @@ static void playMelody(const uint64_t * notes, int count) {
 	}
 }
 
-// muestra el resultado y espera ENTER (otra partida) o ESC (salir)
-static int askPlayAgain(int result) {
+// muestra el resultado y espera ENTER (otra partida) o ESC (menu)
+static int askPlayAgain(void) {
+	char msg[32];
+	uint32_t color = COLOR_TEXT;
+	if (numPlayers == 1) {
+		strcpy(msg, winner == 0 ? "GANASTE!" : "FIN DEL JUEGO");
+	} else if (winner < 0) {
+		strcpy(msg, "EMPATE");
+	} else {
+		strcpy(msg, "GANA ");
+		strcpy(msg + strlen(msg), players[winner].name);
+		color = players[winner].colorHead;
+	}
+
 	uint64_t y = offsetY + (ROWS * cell) / 2 - TEXT_H * 2;
 	sys_draw_rect(offsetX, y - TEXT_H / 2, COLS * cell, TEXT_H * 4, COLOR_BG);
-	drawCentered(result == WON ? "GANASTE!" : "FIN DEL JUEGO", y);
-	drawCentered("ENTER: jugar de nuevo   ESC: salir", y + TEXT_H * 2);
+	drawCentered(msg, y, TEXT_SCALE, color);
+	drawCentered("ENTER: jugar de nuevo   ESC: menu", y + TEXT_H * 2, TEXT_SCALE, COLOR_TEXT);
 
-	if (result == WON)
+	if (winner >= 0)
 		playMelody(winMelody, sizeof(winMelody) / sizeof(winMelody[0]));
 	else
 		playMelody(loseMelody, sizeof(loseMelody) / sizeof(loseMelody[0]));
@@ -291,7 +417,30 @@ static int askPlayAgain(int result) {
 	}
 }
 
-// descarta lo que quedo en el buffer del teclado (el ESC, por ejemplo)
+// devuelve la cantidad de jugadores elegida, o 0 para volver a la shell
+static int menu(void) {
+	sys_clear_screen();
+	uint64_t y = offsetY + ROWS * cell / 4;
+	drawCentered("SNAKE", y, TITLE_SCALE, players[0].colorHead);
+	y += CHAR_H * TITLE_SCALE + TEXT_H * 2;
+	drawCentered("1 - Un jugador (flechas)", y, TEXT_SCALE, COLOR_TEXT);
+	y += TEXT_H * 2;
+	drawCentered("2 - Dos jugadores (WASD vs flechas)", y, TEXT_SCALE, COLOR_TEXT);
+	y += TEXT_H * 2;
+	drawCentered("ESC - Volver a la shell", y, TEXT_SCALE, COLOR_TEXT);
+
+	while (1) {
+		if (sys_key_state(KEY_1))
+			return 1;
+		if (sys_key_state(KEY_2))
+			return 2;
+		if (sys_key_state(KEY_ESC))
+			return 0;
+		sys_sleep(1);
+	}
+}
+
+// descarta lo que quedo en el buffer del teclado (el ESC, las letras WASD)
 // para que no le llegue a la shell
 static void flushKeyboard(void) {
 	char c;
@@ -303,10 +452,14 @@ void snake_run(void) {
 	seed = sys_get_ticks();     // los ticks desde que arranco la maquina cambian en cada partida
 	initLayout();
 
-	int again = 1;
-	while (again) {
-		int result = playRound();
-		again = result != QUIT && askPlayAgain(result);
+	while ((numPlayers = menu()) != 0) {
+		int again = 1;
+		while (again) {
+			int result = playRound();
+			again = result != QUIT && askPlayAgain();
+		}
+		sys_beep(0, 0);
+		waitRelease(KEY_ESC);   // si no, el menu veria el ESC apretado y saldria
 	}
 
 	sys_beep(0, 0);     // corta cualquier sonido que haya quedado
