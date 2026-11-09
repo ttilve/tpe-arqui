@@ -13,6 +13,7 @@
 #define KEY_ESC   0x01
 #define KEY_1     0x02
 #define KEY_2     0x03
+#define KEY_3     0x04
 #define KEY_ENTER 0x1C
 #define KEY_UP    0x48
 #define KEY_DOWN  0x50
@@ -53,6 +54,12 @@ static const uint64_t winMelody[]  = { 523, 659, 784, 1047 };   // Do Mi Sol Do
 #define OVER  1
 #define QUIT  2
 
+// modos de juego (la opcion del menu)
+#define MODE_EXIT   0
+#define MODE_SINGLE 1
+#define MODE_VERSUS 2
+#define MODE_CPU    3
+
 typedef struct {
 	int x, y;
 } point_t;
@@ -65,18 +72,18 @@ typedef struct {
 	point_t nextDir;        // lo que pidio el jugador para el proximo paso
 	uint64_t score;
 	uint64_t scoreX;        // donde se dibuja su puntaje
-	// configuracion fija de cada jugador
+	// configuracion de cada jugador, segun el modo
+	uint8_t isCpu;          // 1 si lo maneja la computadora en vez de las teclas
 	uint8_t keyUp, keyDown, keyLeft, keyRight;
 	uint32_t colorBody, colorHead;
 	const char * name;
 } player_t;
 
-static player_t players[MAX_PLAYERS] = {
-	{ .keyUp = KEY_UP, .keyDown = KEY_DOWN, .keyLeft = KEY_LEFT, .keyRight = KEY_RIGHT,
-	  .colorBody = 0x00C000, .colorHead = 0x80FF80, .name = "Flechas" },
-	{ .keyUp = KEY_W, .keyDown = KEY_S, .keyLeft = KEY_A, .keyRight = KEY_D,
-	  .colorBody = 0x2060FF, .colorHead = 0x80B0FF, .name = "WASD" },
-};
+static player_t players[MAX_PLAYERS];
+
+// las 4 direcciones posibles
+static const int dirX[4] = { 0, 0, -1, 1 };
+static const int dirY[4] = { -1, 1, 0, 0 };
 
 static int numPlayers;
 static int winner;      // indice del ganador; -1 si perdio (1 jugador) o empate (2 jugadores)
@@ -168,7 +175,7 @@ static void drawHud(void) {
 		players[0].scoreX = offsetX + strlen("Puntaje: ") * TEXT_W;
 		sys_draw_text(gridRight - strlen(help) * TEXT_W, textY, help, COLOR_TEXT, TEXT_SCALE);
 	} else {
-		// WASD arranca a la izquierda y Flechas a la derecha
+		// el jugador 1 (WASD o CPU) arranca a la izquierda y Flechas a la derecha
 		player_t * left = &players[1];
 		player_t * right = &players[0];
 		sys_draw_text(offsetX, textY, left->name, left->colorHead, TEXT_SCALE);
@@ -220,7 +227,7 @@ static void initPlayers(void) {
 		initPlayer(&players[0], COLS / 2, ROWS / 2, 1, 0);
 	} else {
 		initPlayer(&players[0], COLS * 3 / 4, ROWS * 2 / 3, -1, 0);    // Flechas, a la derecha
-		initPlayer(&players[1], COLS / 4, ROWS / 3, 1, 0);             // WASD, a la izquierda
+		initPlayer(&players[1], COLS / 4, ROWS / 3, 1, 0);             // WASD o CPU, a la izquierda
 	}
 }
 
@@ -260,6 +267,8 @@ static void setDir(player_t * p, int dx, int dy) {
 static void readInput(void) {
 	for (int i = 0; i < numPlayers; i++) {
 		player_t * p = &players[i];
+		if (p->isCpu)
+			continue;
 		if (sys_key_state(p->keyUp))
 			setDir(p, 0, -1);
 		if (sys_key_state(p->keyDown))
@@ -268,6 +277,62 @@ static void readInput(void) {
 			setDir(p, -1, 0);
 		if (sys_key_state(p->keyRight))
 			setDir(p, 1, 0);
+	}
+}
+
+static int isFree(point_t c) {
+	return isInside(c) && !occupied[c.y][c.x];
+}
+
+static int freeNeighbours(point_t c) {
+	int count = 0;
+	for (int d = 0; d < 4; d++) {
+		point_t n = { c.x + dirX[d], c.y + dirY[d] };
+		count += isFree(n);
+	}
+	return count;
+}
+
+static int absInt(int v) {
+	return v < 0 ? -v : v;
+}
+
+// distancia Manhattan: pasos en la grilla sin moverse en diagonal
+static int distance(point_t a, point_t b) {
+	return absInt(a.x - b.x) + absInt(a.y - b.y);
+}
+
+// estrategia greedy: entre las direcciones que no la matan en este paso, prefiere
+// 1) no entrar en un callejon (celda sin vecinos libres)
+// 2) acercarse a la comida
+// 3) a igual distancia, la celda con mas vecinos libres
+// Si no hay ninguna segura sigue derecho.
+static void cpuChooseDir(player_t * p) {
+	point_t h = p->body[p->head];
+	int bestTrapped = 1, bestDist = 0, bestFree = 0, found = 0;
+
+	for (int d = 0; d < 4; d++) {
+		if (dirX[d] == -p->dir.x && dirY[d] == -p->dir.y)
+			continue;               // vuelta en U
+		point_t n = { h.x + dirX[d], h.y + dirY[d] };
+		if (!isFree(n))
+			continue;               // pared o vibora: choque seguro
+
+		int nFree = freeNeighbours(n);
+		int trapped = nFree == 0;
+		int dist = distance(n, food);
+		int better = !found
+			|| trapped < bestTrapped
+			|| (trapped == bestTrapped && dist < bestDist)
+			|| (trapped == bestTrapped && dist == bestDist && nFree > bestFree);
+		if (better) {
+			found = 1;
+			bestTrapped = trapped;
+			bestDist = dist;
+			bestFree = nFree;
+			p->nextDir.x = dirX[d];
+			p->nextDir.y = dirY[d];
+		}
 	}
 }
 
@@ -302,9 +367,11 @@ static int step(void) {
 	int ate[MAX_PLAYERS];
 	int dead[MAX_PLAYERS];
 
-	// 1. cabezas nuevas
+	// 1. cabezas nuevas (la computadora decide aca, una vez por paso)
 	for (int i = 0; i < numPlayers; i++) {
 		player_t * p = &players[i];
+		if (p->isCpu)
+			cpuChooseDir(p);
 		p->dir = p->nextDir;
 		point_t h = p->body[p->head];
 		newHead[i].x = h.x + p->dir.x;
@@ -417,7 +484,29 @@ static int askPlayAgain(void) {
 	}
 }
 
-// devuelve la cantidad de jugadores elegida, o 0 para volver a la shell
+static void configure(player_t * p, const char * name, uint32_t body, uint32_t head, uint8_t isCpu,
+		uint8_t up, uint8_t down, uint8_t left, uint8_t right) {
+	p->name = name;
+	p->colorBody = body;
+	p->colorHead = head;
+	p->isCpu = isCpu;
+	p->keyUp = up;
+	p->keyDown = down;
+	p->keyLeft = left;
+	p->keyRight = right;
+}
+
+// jugador 0: siempre las flechas. Jugador 1: WASD o la computadora
+static void setupMode(int mode) {
+	numPlayers = mode == MODE_SINGLE ? 1 : 2;
+	configure(&players[0], "Flechas", 0x00C000, 0x80FF80, 0, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT);
+	if (mode == MODE_VERSUS)
+		configure(&players[1], "WASD", 0x2060FF, 0x80B0FF, 0, KEY_W, KEY_S, KEY_A, KEY_D);
+	else
+		configure(&players[1], "CPU", 0xC08000, 0xFFD040, 1, 0, 0, 0, 0);
+}
+
+// devuelve el modo elegido, o MODE_EXIT para volver a la shell
 static int menu(void) {
 	sys_clear_screen();
 	uint64_t y = offsetY + ROWS * cell / 4;
@@ -427,15 +516,19 @@ static int menu(void) {
 	y += TEXT_H * 2;
 	drawCentered("2 - Dos jugadores (WASD vs flechas)", y, TEXT_SCALE, COLOR_TEXT);
 	y += TEXT_H * 2;
+	drawCentered("3 - Contra la computadora (flechas)", y, TEXT_SCALE, COLOR_TEXT);
+	y += TEXT_H * 2;
 	drawCentered("ESC - Volver a la shell", y, TEXT_SCALE, COLOR_TEXT);
 
 	while (1) {
 		if (sys_key_state(KEY_1))
-			return 1;
+			return MODE_SINGLE;
 		if (sys_key_state(KEY_2))
-			return 2;
+			return MODE_VERSUS;
+		if (sys_key_state(KEY_3))
+			return MODE_CPU;
 		if (sys_key_state(KEY_ESC))
-			return 0;
+			return MODE_EXIT;
 		sys_sleep(1);
 	}
 }
@@ -452,7 +545,9 @@ void snake_run(void) {
 	seed = sys_get_ticks();     // los ticks desde que arranco la maquina cambian en cada partida
 	initLayout();
 
-	while ((numPlayers = menu()) != 0) {
+	int mode;
+	while ((mode = menu()) != MODE_EXIT) {
+		setupMode(mode);
 		int again = 1;
 		while (again) {
 			int result = playRound();
