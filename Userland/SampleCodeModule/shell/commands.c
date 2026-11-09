@@ -10,6 +10,8 @@ void divisionByZero(void);
 #define MIN_SCALE 1
 #define MAX_SCALE 4
 #define UTC_OFFSET (-3)
+#define DEFAULT_FREQ 440
+#define DEFAULT_MS   200
 
 typedef struct {
 	const char * name;
@@ -24,6 +26,7 @@ static void cmd_zoom(int argc, char * argv[]);
 static void cmd_args(int argc, char * argv[]);
 static void cmd_div0(int argc, char * argv[]);
 static void cmd_invop(int argc, char * argv[]);
+static void cmd_beep(int argc, char * argv[]);
 
 
 static command_t commands[] = {
@@ -34,6 +37,7 @@ static command_t commands[] = {
     { "args",  "Muestra como se separan los argumentos",  cmd_args  },
 	{ "div0",  "Provoca una division por cero",           cmd_div0  },
 	{ "invop", "Provoca un codigo de operacion invalido", cmd_invop },
+	{ "beep",  "beep [freq] [ms]: suena el parlante",     cmd_beep  },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -132,4 +136,16 @@ static void cmd_div0(int argc, char * argv[]) {
 
 static void cmd_invop(int argc, char * argv[]) {
 	invalidOpcode();
+}
+
+// beep no bloquea: el prompt vuelve enseguida y el timer apaga el sonido
+static void cmd_beep(int argc, char * argv[]) {
+	uint64_t freq = DEFAULT_FREQ;
+	uint64_t ms = DEFAULT_MS;
+	if ((argc > 1 && !strToUint(argv[1], &freq)) || (argc > 2 && !strToUint(argv[2], &ms))) {
+		fprintf(STDERR, "Uso: beep [freq] [ms]\n");
+		return;
+	}
+	if (sys_beep(freq, ms) < 0)
+		fprintf(STDERR, "Frecuencia invalida: tiene que estar entre 20 y 20000 Hz\n");
 }
