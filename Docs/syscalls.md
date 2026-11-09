@@ -26,6 +26,7 @@ fd: 0 = stdin (teclado), 1 = stdout (pantalla), 2 = stderr (pantalla, rojo)
 | 11 | get_registers | registers_t *r                | 0 / -1 sin snapshot|
 | 12 | set_hash      | hash                          | 0                  |
 | 13 | get_hash      | -                             | hash               |
+| 14 | draw_text     | x, y, str, color, scale       | chars / -1         |
 
 Notas:
 - read no bloquea: si no hay teclas devuelve 0. getChar de la libc es el que espera.
@@ -34,6 +35,9 @@ Notas:
   (precision de un tick, ~55 ms). Un beep nuevo reemplaza al anterior. freq 0 o ms 0 apaga el
   sonido. freq valida: 20 a 20000 Hz.
 - color en formato 0xRRGGBB.
+- draw_text: cada caracter ocupa 8x15 pixeles por scale (1 a 4). Fondo transparente.
+  Devuelve -1 si scale es invalida o el texto no entra a lo alto; si no entra a lo ancho,
+  dibuja los caracteres que entran.
 
 ```c
 typedef struct {

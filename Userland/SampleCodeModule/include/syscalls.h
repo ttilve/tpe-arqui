@@ -37,5 +37,6 @@ int64_t  sys_beep(uint64_t freq, uint64_t ms);
 int64_t  sys_get_registers(registers_t * r);
 int64_t  sys_set_hash(uint64_t hash);
 uint64_t sys_get_hash(void);
+int64_t  sys_draw_text(uint64_t x, uint64_t y, const char * str, uint64_t color, uint64_t scale);
 
 #endif
