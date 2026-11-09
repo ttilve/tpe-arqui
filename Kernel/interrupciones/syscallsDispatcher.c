@@ -6,6 +6,7 @@
 #include <timer.h>
 #include <rtc.h>
 #include <interrupciones.h>
+#include <registers.h>
 
 #define STDIN  0
 #define STDOUT 1
@@ -84,10 +85,10 @@ uint64_t syscallDispatcher(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, u
 		case 7:  return sys_draw_rect(a1, a2, a3, a4, a5);
 		case 8:  return sys_screen_info((screen_t *) a1);
 		case 9:  return keyboard_isPressed(a1);
-		case 10: return 0;            // beep: Fase 5
-		case 11: return -1;           // get_registers: Fase 4
+		case 10: return 0;            						 // beep: Fase 5
+		case 11: return getRegisters((registers_t *) a1);    // get_registers: Fase 4
 		case 12: targetHash = a1; return 0;
 		case 13: return targetHash;
-		default: return -1;           // syscall inexistente
+		default: return -1;           						 // syscall inexistente
 	}
 }
