@@ -4,7 +4,7 @@
 
 - Thomas Tilve
 - Lucas Baigorria
-- Juan Ignacion Albarracin
+- Juan Ignacio Albarracin
 
 ## Diseño
 
@@ -12,17 +12,18 @@
 
 ```
 Kernel/
-  drivers/     video, font, keyboard, time (timer + rtc), sound
-  interrupts/  idt, irq dispatcher, exceptions, syscalls
-  asm/         rutinas en asm (puertos, rdtsc, cpuid)
-  include/     headers del kernel
+  drivers/         video, font, keyboard, time (timer + rtc), sound
+  interrupciones/  idt, irq dispatcher, exceptions, syscalls
+  asm/             rutinas en asm (puertos, rdtsc, cpuid)
+  include/         headers del kernel
 
 Userland/SampleCodeModule/
-  libc/        stdio, string, wrappers de syscalls en asm
-  shell/       shell y comandos
+  asm/             wrappers de syscalls y exceptions.asm
+  libc/            stdio, string
+  shell/           shell y comandos
   snake/
   cracker/
-  include/     headers del userland
+  include/         headers del userland
 ```
 
 Userland nunca incluye headers de Kernel. Toda comunicacion pasa por int 80h.
@@ -40,9 +41,53 @@ Ver `Docs/syscalls.md`.
 - Buffer circular de caracteres: lo consume read (shell).
 - Array de estado pressed[128]: make code pone 1, break code (+0x80) pone 0. Lo consulta key_state (snake, 2 jugadores a la vez).
 
-### Snapshot de registros
+### Excepciones
 
-Se toma al apretar F1 (scancode 0x3B). Se consulta con get_registers.
+Se manejan la 0 (division por cero) y la 6 (codigo de operacion invalido). Sus filas de la IDT
+apuntan a `_exception0Handler` y `_exception6Handler` (`Kernel/interrupciones/interrupciones.asm`).
+
+Los dos handlers salen de una macro: la IDT necesita una direccion distinta por excepcion. Los dos hacen estos pasos:
+
+1. pushState: guarda los 15 registros de uso general. Arriba quedan RIP, CS, RFLAGS, RSP y SS,
+   que apilo la CPU.
+2. rdi = numero de excepcion, rsi = rsp (donde quedaron los registros).
+3. Llama a `exceptionDispatcher` (`exceptions.c`). Es uno solo para las dos excepciones: lo que
+   cambia es el numero que recibe en rdi (0 o 6), que usa para elegir el mensaje de error.
+
+El struct `stackRegisters_t` tiene los campos en el mismo orden que la pila, asi C lee los
+registros directamente desde ahi.
+
+**Volver a la shell.** La instruccion iretq salta al RIP guardado en la pila, que es el de la instruccion que
+fallo: si se vuelve ahi, falla otra vez y queda en un loop. Por eso, antes de terminar, el
+dispatcher cambia en la pila RIP = 0x400000 (donde empieza el userland) y RSP = la base del
+stack (una pila nueva). Despues el handler hace popState + iretq y la shell arranca de cero.
+Como la shell arranca de cero, se pierde lo que habia en pantalla antes del error.
+
+Antes de volver espera una tecla: la shell borra la pantalla al arrancar y sin la espera no se
+llega a leer el error. Durante la excepcion las interrupciones estan apagadas (IF = 0), asi que
+se espera con `_hlt` (sti + hlt) para que el teclado pueda avisar.
+
+**Comandos de prueba.** div0 e invop estan en asm (`Userland/SampleCodeModule/asm/exceptions.asm`).
+En C, el compilador cambio la division por comparaciones y la excepcion nunca salto: dividir por
+cero en C es comportamiento indefinido. En asm, `div` y `ud2` se ejecutan si o si.
+
+### Registros con F1
+
+La consigna pide ver los registros "en cualquier momento". Como grupo, elegimos la tecla F1
+(scancode 0x3B).
+
+- Al apretar F1, la interrupcion del teclado (IRQ1) ya tiene los registros en la pila gracias a
+  pushState. irqHandlerMaster pasa rsp en rsi y `keyboard_handler` llama a `saveRegisters`, que
+  los copia a una variable `snapshot` del kernel (`registers.c`).
+- El comando `regs` los pide con la syscall 11 (get_registers). Devuelve -1 si nunca se apreto F1.
+- Se guarda solo al apretar (no al soltar): el teclado manda dos interrupciones por tecla.
+
+Por que una copia: cuando se escribe `regs`, los registros son los de la shell ejecutando el
+comando. La copia conserva los del instante elegido.
+
+Hay dos structs: `stackRegisters_t` (orden de la pila) y `registers_t` (lo que recibe el userland).
+`registers_t` esta repetido en `Userland/include/syscalls.h` porque el userland no incluye headers
+del kernel. Los dos tienen que coincidir campo por campo.
 
 ## Aspectos tecnicos
 
