@@ -40,6 +40,7 @@
 #define COLOR_BORDER 0x808080
 #define COLOR_FOOD   0xFF3030
 #define COLOR_TEXT   0xFFFFFF
+#define COLOR_TITLE  0x80FF80   // verde, como la cabeza del jugador de las flechas
 
 // sonidos (Hz y ms)
 #define FREQ_EAT 880
@@ -510,7 +511,7 @@ static void setupMode(int mode) {
 static int menu(void) {
 	sys_clear_screen();
 	uint64_t y = offsetY + ROWS * cell / 4;
-	drawCentered("SNAKE", y, TITLE_SCALE, players[0].colorHead);
+	drawCentered("SNAKE", y, TITLE_SCALE, COLOR_TITLE);
 	y += CHAR_H * TITLE_SCALE + TEXT_H * 2;
 	drawCentered("1 - Un jugador (flechas)", y, TEXT_SCALE, COLOR_TEXT);
 	y += TEXT_H * 2;

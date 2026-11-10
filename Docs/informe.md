@@ -46,6 +46,103 @@ Se toma al apretar F1 (scancode 0x3B). Se consulta con get_registers.
 
 ## Aspectos tecnicos
 
+### Sonido
+
+El PC speaker se maneja con el PIT (8253/8254) y el puerto 61h. El PIT tiene 3 contadores
+("canales") alimentados por un reloj de 1193180 Hz. El canal 0 es el timer (IRQ0, ~18.2 Hz)
+y el canal 2 esta cableado al parlante.
+
+Para sonar a `freq` Hz (`Kernel/drivers/sound.c`):
+
+1. Puerto 43h <- 0xB6: canal 2, byte bajo y despues alto, modo 3 (onda cuadrada).
+2. Puerto 42h <- divisor = 1193180 / freq (byte bajo y despues alto).
+3. Puerto 61h: se prenden los bits 0 (habilita el canal 2) y 1 (conecta su salida al
+   parlante). Se lee, se cambian solo esos bits y se escribe: el resto no es nuestro.
+
+Apagar es limpiar esos dos bits. El divisor es de 16 bits: por eso freq >= 20 Hz.
+
+beep (syscall 10) no bloquea. Prende el parlante, guarda el tick en el que hay que apagarlo
+y vuelve. En cada IRQ0, `timer_handler` llama a `sound_tick`, que lo apaga cuando se cumple
+el tiempo. Asi el snake puede hacer un beep al comer sin frenar el juego.
+
+Pros:
+
+- El que llama no espera: sirve dentro del loop del juego.
+- No hace falta otro timer: se reusa la IRQ0.
+
+Contras:
+
+- La duracion tiene precision de un tick (~55 ms). Se redondea para arriba.
+- Un solo sonido a la vez: un beep nuevo reemplaza al anterior.
+- En hardware real puede no haber PC speaker conectado. No falla, pero no suena.
+- En QEMU el audio depende del sistema: run.sh usa coreaudio en Mac, pa en Linux/WSL,
+  y `NOAUDIO=1` para correr sin sonido.
+
+### Snake
+
+Codigo en `Userland/SampleCodeModule/snake/snake.c`. Usa solo syscalls: draw_rect,
+draw_text, key_state, get_ticks, sleep y beep.
+
+**Syscall 14 draw_text.** El puntaje y los menus van en posiciones fijas y con otra escala.
+write no sirve: escribe en el cursor de la consola y puede hacer scroll. Dibujar la letra
+desde userland obligaria a copiar la fuente del kernel y hacer una syscall por cada
+cuadradito. draw_text usa la fuente del kernel y dibuja un string entero en una sola int 80h.
+El fondo es transparente: para cambiar un numero primero se borra con draw_rect.
+
+**Entrada.** read da caracteres: no tiene flechas ni dos teclas a la vez. key_state consulta el
+array `pressed[128]` del driver de teclado: cada tick se lee el estado de las teclas de los dos
+jugadores. Contra: el driver ignora el prefijo 0xE0, asi que el 8 del teclado numerico tambien
+mueve hacia arriba.
+
+**Loop.** `sys_sleep(1)` duerme hasta el proximo tick (hlt). Las teclas se leen en cada tick y la
+vibora avanza cada 3 ticks (~6 pasos por segundo). La direccion pedida se guarda en `nextDir` y
+se aplica en el paso siguiente: alcanza con apretar la tecla un tick, no hace falta acertarle
+al momento del paso.
+
+**Cuerpo: buffer circular.** `body[MAX_LEN]` con indice `head` y largo `len`. Avanzar es
+`head = (head + 1) % MAX_LEN`; la cola esta en `head - len + 1`. Mover la vibora es O(1):
+no se corren los elementos del array.
+
+**Choques: matriz de ocupacion.** `occupied[ROWS][COLS]` tiene 1 donde hay vibora. Saber si la
+cabeza choca es O(1) en vez de recorrer los cuerpos (O(largo)). Cuesta 1200 bytes y hay que
+mantenerla al dia cuando avanza la cabeza y se libera la cola.
+
+**Comida.** Generador congruencial lineal con semilla en los ticks al abrir el juego. Se elige
+al azar la k-esima celda libre: siempre termina, aunque la grilla este casi llena.
+
+**Paso en fases.** Con dos jugadores, mover uno y despues el otro le da ventaja al primero.
+`step()` hace:
+
+1. Calcula las cabezas nuevas de todos (la computadora elige su direccion aca).
+2. Libera la cola de los que no comen: se puede entrar donde habia una cola.
+3. Chequea todos los choques, incluido cabeza contra cabeza.
+4. Si murio uno gana el otro; si murieron los dos, empate. Si no, mueve a todos.
+
+**Jugador de la computadora (greedy).** Mira solo el paso siguiente. Entre las direcciones que
+no la matan elige, en orden: no entrar en una celda sin vecinos libres, acercarse a la comida
+(distancia Manhattan) y, a igual distancia, la celda con mas vecinos libres.
+
+- Pro: O(1) por paso y facil de explicar.
+- Contra: no ve encierros grandes. Puede meterse en una zona cerrada por su propio cuerpo y
+  quedar sin salida.
+
+**Redibujo incremental.** Cada paso cambia pocas celdas por vibora: la cabeza nueva, la vieja
+(pasa a color de cuerpo) y la cola que se borra. Solo esas se dibujan, mas la comida y el
+puntaje. Redibujar la grilla entera serian 1200 rectangulos por paso y se veria el parpadeo.
+Contra: si algo se dibuja mal queda en pantalla hasta la proxima partida.
+
+**Sonidos.** Al comer, un beep de 60 ms que no frena el juego. Al terminar, una melodia: ahi si
+se espera entre nota y nota porque la partida ya termino.
+
+**Cambio de pantalla.** Entre el menu y el juego se espera a que se suelte ESC (`waitRelease`),
+si no la pantalla siguiente lo veria apretado. Al salir se vacia el buffer del teclado para
+que las letras WASD no aparezcan en la shell.
+
+Contras generales:
+
+- La velocidad es fija.
+- El timer usa 18 ticks por segundo y el real es 18.2: los tiempos tienen ~1% de error.
+
 ## Kernel Cracker: optimizaciones
 
 | Version | Cambio | Tiempo (s) |
