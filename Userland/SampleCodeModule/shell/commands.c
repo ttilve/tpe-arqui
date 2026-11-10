@@ -36,20 +36,21 @@ static void cmd_gethash(int argc, char * argv[]);
 static void cmd_crack(int argc, char * argv[]);
 
 
+
 static command_t commands[] = {
-	{ "help",  "Muestra esta lista de comandos",         	 		cmd_help 	 },
-	{ "clear", "Limpia la pantalla",                     	 		cmd_clear	 },
-	{ "time",  "Muestra la fecha y hora (UTC-3)",        	 		cmd_time 	 },
-	{ "zoom",  "zoom in | zoom out: tamano del texto",   	 		cmd_zoom 	 },
-    { "args",  "Muestra como se separan los argumentos", 	 		cmd_args 	 },
-	{ "div0",  "Provoca una division por cero",          	 		cmd_div0 	 },
-	{ "invop", "Provoca un codigo de operacion invalido",	 		cmd_invop	 },
-	{ "regs",  "Muestra los registros guardados con F1",  	 		cmd_regs 	 },
-	{ "beep",  "beep [freq] [ms]: suena el parlante",      	 		cmd_beep 	 },
-	{ "snake", "Juego de la vibora (ESC para salir)",     	 		cmd_snake 	 },
-	{ "sethash", "sethash <hash>: carga el hash a crackear", 		cmd_sethash },
-	{ "gethash", "Muestra el hash cargado",                  		cmd_gethash },
-	{ "crack", "Busca por fuerza bruta la clave del hash cargado",  cmd_crack },
+	{ "help",  "Muestra esta lista de comandos",         	 		   cmd_help 	 },
+	{ "clear", "Limpia la pantalla",                     	 		   cmd_clear	 },
+	{ "time",  "Muestra la fecha y hora (UTC-3)",        	 		   cmd_time 	 },
+	{ "zoom",  "zoom in | zoom out: tamano del texto",   	 		   cmd_zoom 	 },
+    { "args",  "Muestra como se separan los argumentos", 	 		   cmd_args 	 },
+	{ "div0",  "Provoca una division por cero",          	 		   cmd_div0 	 },
+	{ "invop", "Provoca un codigo de operacion invalido",	 		   cmd_invop	 },
+	{ "regs",  "Muestra los registros guardados con F1",  	 		   cmd_regs 	 },
+	{ "beep",  "beep [freq] [ms]: suena el parlante",      	 		   cmd_beep 	 },
+	{ "snake", "Juego de la vibora (ESC para salir)",     	 	       cmd_snake 	 },
+	{ "sethash", "sethash <hash>: carga el hash a crackear", 		   cmd_sethash   },
+	{ "gethash", "Muestra el hash cargado",                  		   cmd_gethash   },
+	{ "crack", "crack [1|2]: busca la clave (1 simple, 2 optimizada)", cmd_crack  	 },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -208,6 +209,12 @@ static void cmd_gethash(int argc, char * argv[]) {
 	printf("Hash: 0x%lx\n", sys_get_hash());
 }
 
+// crack [version]: sin argumento usa la 2 (la optimizada)
 static void cmd_crack(int argc, char * argv[]) {
-	crack();
+	uint64_t version = 2;
+	if (argc > 1 && (!strToUint(argv[1], &version) || version < 1 || version > 2)) {
+		fprintf(STDERR, "Uso: crack [1|2]\n");
+		return;
+	}
+	crack(version);
 }

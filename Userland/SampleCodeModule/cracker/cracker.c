@@ -40,14 +40,41 @@ static int crackV1(char * word) {
 	return 0;
 }
 
-void crack(void) {
+// Version 2: hash por prefijos
+// Cada for calcula el hash de su prefijo una sola vez y se lo pasa al for de adentro.
+// La V1 hacia 5 cuentas por palabra; la V2 hace 1 (el ultimo for solo suma 1).
+static int crackV2(char * word) {
+	word[LEN] = 0;
+	for (char a = 'a'; a <= 'z'; a++) {
+		uint64_t h1 = 5381 * 33 + a;               // Hash de "a", "b", ...
+		for (char b = 'a'; b <= 'z'; b++) {
+			uint64_t h2 = h1 * 33 + b;             // Hash de "aa", "ab", ...
+			for (char c = 'a'; c <= 'z'; c++) {
+				uint64_t h3 = h2 * 33 + c;
+				for (char d = 'a'; d <= 'z'; d++) {
+					uint64_t h4 = h3 * 33 + d;
+					uint64_t h5 = h4 * 33 + 'a';   // Hash de "????a"
+					for (char e = 'a'; e <= 'z'; e++, h5++) {    // De 'a' a 'b' el hash sube 1
+						if (h5 == sys_get_hash()) {              // Sigue pidiendo el hash en cada intento
+							word[0] = a; word[1] = b; word[2] = c; word[3] = d; word[4] = e;
+							return 1;
+						}
+					}
+				}
+			}
+		}
+	}
+	return 0;
+}
+
+void crack(int version) {
 	char word[LEN + 1];
 	printf("Calibrando el reloj...\n");
 	uint64_t cps = cyclesPerSecond();
 
-	printf("Buscando...\n");
+	printf("Buscando con la version %d...\n", version);
 	uint64_t start = _rdtsc();
-	int found = crackV1(word);
+	int found = (version == 1) ? crackV1(word) : crackV2(word);
 	uint64_t cycles = _rdtsc() - start;
 	uint64_t ms = cycles * 1000 / cps;
 
