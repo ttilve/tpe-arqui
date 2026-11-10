@@ -50,7 +50,7 @@ static command_t commands[] = {
 	{ "snake",   "Juego de la vibora (ESC para salir)",     cmd_snake   },
 	{ "sethash", "sethash <hash>: carga el hash a crackear", cmd_sethash },
 	{ "gethash", "Muestra el hash cargado",                 cmd_gethash },
-	{ "crack",   "crack [1|2]: busca la clave (1 simple, 2 optimizada)", cmd_crack },
+	{ "crack",   "crack [1-4]: busca la clave (4 = la mas rapida)", cmd_crack },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -209,11 +209,11 @@ static void cmd_gethash(int argc, char * argv[]) {
 	printf("Hash: 0x%lx\n", sys_get_hash());
 }
 
-// crack [version]: sin argumento usa la 2 (la optimizada)
+// crack [version]: sin argumento usa la 4 (la mas rapida)
 static void cmd_crack(int argc, char * argv[]) {
-	uint64_t version = 2;
-	if (argc > 1 && (!strToUint(argv[1], &version) || version < 1 || version > 2)) {
-		fprintf(STDERR, "Uso: crack [1|2]\n");
+	uint64_t version = 4;
+	if (argc > 1 && (!strToUint(argv[1], &version) || version < 1 || version > 4)) {
+		fprintf(STDERR, "Uso: crack [1-4]\n");
 		return;
 	}
 	crack(version);

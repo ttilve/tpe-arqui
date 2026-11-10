@@ -108,6 +108,7 @@ uint64_t syscallDispatcher(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, u
 		case 12: targetHash = a1; return 0;
 		case 13: return targetHash;
 		case 14: return sys_draw_text(a1, a2, (const char *) a3, a4, a5);
+		case 15: return targetHash;   // get_hash por el camino normal (solo para medir la V3)
 		default: return -1;           // syscall inexistente
 	}
 }

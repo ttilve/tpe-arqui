@@ -35,15 +35,16 @@ static int crackV1(char * word) {
 			for (word[2] = 'a'; word[2] <= 'z'; word[2]++)
 				for (word[3] = 'a'; word[3] <= 'z'; word[3]++)
 					for (word[4] = 'a'; word[4] <= 'z'; word[4]++)
-						if (hash(word) == sys_get_hash())    // Pide el hash al kernel en cada intento
+						if (hash(word) == sys_get_hash_slow())    // Pide el hash al kernel en cada intento
 							return 1;
 	return 0;
 }
 
-// Version 2: hash por prefijos
+// Versiones 2 y 3: hash por prefijos
 // Cada for calcula el hash de su prefijo una sola vez y se lo pasa al for de adentro.
-// La V1 hacia 5 cuentas por palabra; la V2 hace 1 (el ultimo for solo suma 1).
-static int crackV2(char * word) {
+// La V1 hacia 5 cuentas por palabra; esta hace 1 (el ultimo for solo suma 1).
+// getHash: la V2 usa la syscall que pasa por C y la V3 la del camino corto en asm.
+static int crackPrefix(char * word, uint64_t (*getHash)(void)) {
 	word[LEN] = 0;
 	for (char a = 'a'; a <= 'z'; a++) {
 		uint64_t h1 = 5381 * 33 + a;               // Hash de "a", "b", ...
@@ -55,7 +56,7 @@ static int crackV2(char * word) {
 					uint64_t h4 = h3 * 33 + d;
 					uint64_t h5 = h4 * 33 + 'a';   // Hash de "????a"
 					for (char e = 'a'; e <= 'z'; e++, h5++) {    // De 'a' a 'b' el hash sube 1
-						if (h5 == sys_get_hash()) {              // Sigue pidiendo el hash en cada intento
+						if (h5 == getHash()) {                   // Sigue pidiendo el hash en cada intento
 							word[0] = a; word[1] = b; word[2] = c; word[3] = d; word[4] = e;
 							return 1;
 						}
@@ -74,7 +75,15 @@ void crack(int version) {
 
 	printf("Buscando con la version %d...\n", version);
 	uint64_t start = _rdtsc();
-	int found = (version == 1) ? crackV1(word) : crackV2(word);
+	int found;
+	if (version == 1)
+		found = crackV1(word);
+	else if (version == 2)
+		found = crackPrefix(word, sys_get_hash_slow);
+	else if (version == 3)
+		found = crackPrefix(word, sys_get_hash);
+	else
+		found = crackFast(word);
 	uint64_t cycles = _rdtsc() - start;
 	uint64_t ms = cycles * 1000 / cps;
 
