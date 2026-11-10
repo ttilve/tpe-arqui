@@ -12,10 +12,11 @@
 
 ```
 Kernel/
-  drivers/         video, font, keyboard, time (timer + rtc), sound
-  interrupciones/  idt, irq dispatcher, exceptions, syscalls
-  asm/             rutinas en asm (puertos, rdtsc, cpuid)
-  include/         headers del kernel
+  drivers/         video, consola, teclado, rtc, sonido
+  interrupciones/  idt, handlers en asm, irq dispatcher, timer, excepciones,
+                   registros (F1), syscalls
+  asm/             inb, outb, cpuid
+  include/         headers del kernel (la fuente esta en modernDos.h)
 
 Userland/SampleCodeModule/
   asm/             wrappers de syscalls y exceptions.asm
@@ -35,6 +36,41 @@ Ver `Docs/syscalls.md`.
 - read no bloquea, para que el juego no se congele esperando teclas. La espera la hace getChar en la libc.
 - No hay syscall de pixel individual: cada int 80h tiene un costo y dibujar pixel por pixel desde userland seria muy lento. Se dibuja con rectangulos.
 - get_time devuelve UTC. La conversion a hora local la hace la shell.
+
+### Video
+
+Pure64 pone el modo grafico VESA antes de pasar a modo largo. Prueba, en orden, 1024x768 de
+24 bits, 1024x768 de 32, 1366x768 de 32 y 1024x600 de 32, y usa el primero que soporte la placa.
+Los datos del modo (ancho, alto, bits por pixel, pitch y direccion del framebuffer) quedan en
+0x5C00 y los lee `videoDriver.c`.
+
+El framebuffer es memoria lineal: escribir ahi es pintar la pantalla.
+
+- `putPixel`: offset = x * (bpp / 8) + y * pitch. Escribe azul, verde y rojo (un byte cada uno).
+  Usa bpp y pitch del modo, asi funciona con 24 y 32 bits.
+- `drawRect`: rellena un rectangulo con putPixel.
+- `drawChar`: fuente bitmap de 8x15 (`modernDos.h`), un byte por fila, un bit por pixel. Cada
+  bit prendido se dibuja como un cuadrado de `scale x scale`: asi se agranda la letra.
+
+`console.c` arma una terminal encima del driver:
+
+- Cursor en pixeles. Al llegar al borde derecho baja de linea.
+- Si la linea nueva no entra abajo, hace scroll: copia el framebuffer una linea hacia arriba
+  (memcpy) y borra la ultima.
+- Backspace retrocede el cursor y borra la letra.
+- Cambiar la escala (syscall 6, comando zoom) limpia la pantalla: el texto viejo quedaria con
+  otro tamano de grilla.
+
+Pros:
+
+- Simple: todo sale de putPixel.
+- No depende de la resolucion: ancho, alto y pitch se leen del modo.
+
+Contras:
+
+- putPixel recalcula el offset en cada pixel: dibujar rectangulos grandes es lento.
+- El scroll copia toda la pantalla.
+- Si la placa no soporta ninguno de los modos de la lista, no hay video.
 
 ### Teclado
 
@@ -79,10 +115,10 @@ La consigna pide ver los registros "en cualquier momento". Como grupo, elegimos 
 - Al apretar F1, la interrupcion del teclado (IRQ1) ya tiene los registros en la pila gracias a
   pushState. irqHandlerMaster pasa rsp en rsi y `keyboard_handler` llama a `saveRegisters`, que
   los copia a una variable `snapshot` del kernel (`registers.c`).
-- El comando `regs` los pide con la syscall 11 (get_registers). Devuelve -1 si nunca se apreto F1.
+- El comando `inforeg` los pide con la syscall 11 (get_registers). Devuelve -1 si nunca se apreto F1.
 - Se guarda solo al apretar (no al soltar): el teclado manda dos interrupciones por tecla.
 
-Por que una copia: cuando se escribe `regs`, los registros son los de la shell ejecutando el
+Por que una copia: cuando se escribe `inforeg`, los registros son los de la shell ejecutando el
 comando. La copia conserva los del instante elegido.
 
 Hay dos structs: `stackRegisters_t` (orden de la pila) y `registers_t` (lo que recibe el userland).
@@ -188,10 +224,28 @@ Contras generales:
 - La velocidad es fija.
 - El timer usa 18 ticks por segundo y el real es 18.2: los tiempos tienen ~1% de error.
 
+## Agregados
+
+Cosas que no pide el enunciado y agregamos:
+
+- Comando `args`: muestra como se separa la linea en argumentos. Sirvio para probar el parseo.
+- Comando `beep [freq] [ms]`: prueba el driver de sonido desde la shell.
+- `time` muestra la hora argentina (UTC-3) y corrige la fecha al cruzar la medianoche.
+- stderr se muestra en rojo (syscall write con fd 2).
+- Syscall 14 `draw_text`: texto en cualquier posicion y escala (puntaje y menus del snake).
+- Snake: menu, revancha con ENTER, empate (choque simultaneo o cabeza contra cabeza),
+  grilla llena, melodias al ganar y al perder.
+- `run.sh` elige el audio segun el sistema (CoreAudio en Mac, PulseAudio en Linux) y
+  `NOAUDIO=1` corre sin sonido.
+- `compile.sh`: compila en el contenedor de Docker con un solo comando.
+
 ## Kernel Cracker: optimizaciones
 
 | Version | Cambio | Tiempo (s) |
 |---------|--------|------------|
 
 ## Codigo de terceros
-| x64BareBones | https://github.com/alejoaquili/x64BareBones |
+
+| Que | De donde |
+|-----|----------|
+| x64BareBones (incluye Pure64 y el packer de modulos) | https://github.com/alejoaquili/x64BareBones |

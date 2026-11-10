@@ -12,7 +12,73 @@
 
 ## Comandos
 
-Al arrancar aparece el prompt `$> `. `help` lista todos los comandos.
+Al arrancar aparece el prompt `$> `. Se escribe el comando y se aprieta ENTER.
+
+- Los argumentos se separan con espacios. Maximo 8 palabras y 127 caracteres por linea.
+- Backspace borra el ultimo caracter.
+- Si el comando no existe, aparece en rojo "Comando desconocido: ...".
+- Los errores se muestran en rojo.
+
+| Comando | Para que sirve |
+|---------|----------------|
+| `help` | lista los comandos |
+| `clear` | limpia la pantalla |
+| `time` | fecha y hora |
+| `zoom in` / `zoom out` | tamano del texto |
+| `args` | muestra como se separan los argumentos |
+| `div0` | provoca una division por cero |
+| `invop` | provoca un codigo de operacion invalido |
+| `inforeg` | registros guardados con F1 |
+| `beep [freq] [ms]` | suena el PC speaker |
+| `snake` | juego de la vibora |
+
+### help
+
+Lista todos los comandos con una descripcion corta.
+
+### clear
+
+Borra la pantalla y deja el prompt arriba.
+
+### time
+
+Muestra la fecha y la hora del sistema en hora argentina (UTC-3), con el formato
+`dd/mm/aaaa hh:mm:ss`.
+
+- El reloj de la PC (RTC) guarda la hora en UTC. El comando le resta 3 horas y, si cruza la
+  medianoche, corrige el dia, el mes y el ano.
+
+```
+$> time
+10/11/2026 21:30:05 (UTC-3)
+```
+
+### zoom in | zoom out
+
+Agranda o achica el texto de la shell. Hay 4 tamanos (1 a 4); arranca en 1.
+
+- Al cambiar el tamano se limpia la pantalla.
+- Despues de una excepcion (div0, invop) la shell vuelve al tamano 1.
+- En el tamano maximo, `zoom in` avisa "Ya esta en el tamano maximo". Lo mismo con `zoom out`
+  en el minimo.
+- Sin argumento, o con otro argumento, muestra el uso.
+
+```
+$> zoom in
+$> zoom out
+```
+
+### args
+
+Muestra como la shell separa la linea en argumentos. Sirve para probar el parseo.
+
+```
+$> args hola  mundo
+argc = 3
+argv[0] = [args]
+argv[1] = [hola]
+argv[2] = [mundo]
+```
 
 ### beep [freq] [ms]
 
@@ -82,17 +148,17 @@ Provoca un codigo de operacion invalido para probar la excepcion 6.
 - Muestra el error en rojo ("Error: codigo de operacion invalido") y luego todos los registros en el momento del error (incluido el RIP).
 - Despues pide apretar una tecla cualquiera y vuelve a la shell.
 
-### F1 y regs
+### F1 e inforeg
 
 Sirven para ver los registros del procesador en cualquier momento.
 
 - El F1 sirve para guardar todos los registros del momento en el que se presiona la tecla. Funciona en cualquier momento: escribiendo en la shell, jugando al snake o durante una excepcion.
-- El comando `regs` muestra los ultimos registros guardados con la tecla F1.
-- Si todavia no se apreto F1, `regs` avisa en rojo: "No hay registros guardados: apreta F1 primero".
+- El comando `inforeg` muestra los ultimos registros guardados con la tecla F1.
+- Si todavia no se apreto F1, `inforeg` avisa en rojo: "No hay registros guardados: apreta F1 primero".
 
 Ejemplo:
 
 ```
 (apretar F1)
-$> regs
+$> inforeg
 ```

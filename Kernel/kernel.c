@@ -6,6 +6,8 @@
 #include <videoDriver.h>
 #include <keyboard.h>
 #include <rtc.h>
+#include <idtLoader.h>
+#include <interrupciones.h>
 #define WHITE 0x00FFFFFF
 
 extern uint8_t text;
