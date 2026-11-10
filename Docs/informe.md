@@ -19,11 +19,11 @@ Kernel/
   include/         headers del kernel (la fuente esta en modernDos.h)
 
 Userland/SampleCodeModule/
-  asm/             wrappers de syscalls y exceptions.asm
+  asm/             wrappers de syscalls, exceptions.asm, rdtsc.asm
   libc/            stdio, string
   shell/           shell y comandos
-  snake/
-  cracker/
+  snake/           juego
+  cracker/         fuerza bruta (cracker.c) y version -O2 (crackFast.c)
   include/         headers del userland
 ```
 
@@ -241,8 +241,57 @@ Cosas que no pide el enunciado y agregamos:
 
 ## Kernel Cracker: optimizaciones
 
-| Version | Cambio | Tiempo (s) |
-|---------|--------|------------|
+Codigo en `Userland/SampleCodeModule/cracker/`. `sethash` guarda el hash objetivo en el kernel
+(syscall 12). `crack` prueba las claves de 5 letras de `aaaaa` a `zzzzz` con 5 for anidados
+desde 'a', y en cada intento pide el hash al kernel por int 80h (syscall 13), como pide el
+enunciado.
+
+**Medicion con rdtsc.** rdtsc devuelve los ciclos de CPU desde que arranco la maquina (edx:eax).
+Para pasar a segundos hace falta saber cuantos ciclos hay por segundo: se cuentan durante 18
+ticks del timer y se corrige porque el timer da 18.2 por segundo. Despues,
+segundos = ciclos / ciclos por segundo. rdtsc se ejecuta en userland: es una instruccion de la
+CPU, no un dispositivo, y llamarla por syscall le sumaria el costo de la syscall a la medicion.
+
+**Versiones.** `crack N` corre la version N, asi se puede comparar en vivo:
+
+1. **Hash entero.** Calcula la funcion de la catedra completa para cada palabra: 5 pasos de
+   `h * 33 + c` por intento.
+2. **Hash por prefijos.** Cada for calcula el hash de su prefijo una sola vez y se lo pasa al de
+   adentro. Ademas, de `????a` a `????b` el hash sube exactamente 1: el for de adentro solo
+   suma 1. Queda 1 suma por intento en vez de 5 multiplicaciones.
+3. **Camino corto de get_hash.** `_syscallHandler` compara rax con 13 al entrar: si es get_hash
+   devuelve `targetHash` en rax y hace iretq, sin pushState, sin popState y sin pasar por C.
+   Solo toca rax, asi que sigue respetando que las syscalls preservan los demas registros.
+   Para poder comparar, la syscall 15 devuelve lo mismo pero por el camino normal: la usan las
+   versiones 1 y 2.
+4. **Optimizacion del compilador.** El userland se compila sin optimizar (-O0). La version 4 es
+   el mismo codigo que la 3 en `crackFast.c`, con `#pragma GCC optimize ("O2")`: las variables
+   quedan en registros en vez de la pila. La llamada a get_hash no se puede sacar del for porque
+   esta en asm y el compilador no sabe que devuelve.
+
+Tiempos para el peor caso (`zzzzz`, 11.881.376 intentos), en QEMU sin aceleracion:
+
+| Version | Cambio | Tiempo (s) | Mejora vs. anterior |
+|---------|--------|------------|---------------------|
+| 1 | hash entero, get_hash por C | 6.984 | - |
+| 2 | hash por prefijos | 6.100 | 13% |
+| 3 | camino corto de get_hash en asm | 5.273 | 14% |
+| 4 | compilado con -O2 | 5.048 | 4% |
+
+El tiempo que queda es casi todo el de la int 80h: entrar y salir de la interrupcion cuesta mucho
+mas que el hash. En QEMU sin aceleracion las interrupciones se emulan y pesan todavia mas; en una
+PC real las diferencias entre versiones deberian ser mayores.
+
+Pros:
+
+- La V2 y la V3 no cambian el resultado ni la cantidad de syscalls: solo bajan el costo de cada una.
+- El camino corto no cambia la interfaz: el userland llama a get_hash igual que antes.
+
+Contras:
+
+- El camino corto es un caso especial en el handler: cada syscall paga una comparacion mas.
+- La syscall 15 existe solo para medir.
+- La V4 repite el codigo de la V3 en otro archivo para poder compilarlo distinto.
 
 ## Codigo de terceros
 

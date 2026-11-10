@@ -31,6 +31,9 @@ Al arrancar aparece el prompt `$> `. Se escribe el comando y se aprieta ENTER.
 | `inforeg` | registros guardados con F1 |
 | `beep [freq] [ms]` | suena el PC speaker |
 | `snake` | juego de la vibora |
+| `sethash <hash>` | carga el hash a buscar |
+| `gethash` | muestra el hash cargado |
+| `crack [1-4]` | busca la clave del hash |
 
 ### help
 
@@ -161,4 +164,35 @@ Ejemplo:
 ```
 (apretar F1)
 $> inforeg
+```
+### sethash <hash>
+
+Carga en el kernel el hash que despues busca `crack` (syscall 12).
+
+- Acepta decimal o hexadecimal con `0x`.
+- Sin argumento, o con un numero invalido, muestra el uso.
+
+### gethash
+
+Muestra el hash cargado (syscall 13). Arranca en 0.
+
+### crack [1-4]
+
+Busca por fuerza bruta la clave de 5 letras minusculas (de `aaaaa` a `zzzzz`) cuyo hash
+es el cargado con `sethash`. Al terminar muestra la clave y el tiempo en segundos.
+
+- Primero calibra el reloj durante 1 segundo ("Calibrando el reloj...").
+- Sin argumento usa la version 4, la mas rapida. Las versiones 1 a 3 sirven para comparar
+  (ver la tabla del informe).
+- Si ninguna clave de 5 letras da ese hash, lo avisa en rojo.
+- El peor caso es `zzzzz` (11.881.376 intentos): unos 5 a 7 segundos en QEMU.
+
+```
+$> sethash 0x3110e3ab07
+Hash cargado: 0x3110e3ab07
+$> crack
+Calibrando el reloj...
+Buscando con la version 4...
+Clave: zzzzz
+Tiempo: 5.048 segundos (14172583890 ciclos)
 ```
