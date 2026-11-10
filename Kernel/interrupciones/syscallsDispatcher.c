@@ -18,7 +18,7 @@
 
 #define TICKS_PER_SECOND 18
 
-static uint64_t targetHash = 0;
+uint64_t targetHash = 0;    // Quitamos el static: la lee interrupciones.asm (camino corto de get_hash)
 
 //lee hasta count caracteres del buffer del teclado
 static int64_t sys_read(uint64_t fd, char * buf, uint64_t count) {
