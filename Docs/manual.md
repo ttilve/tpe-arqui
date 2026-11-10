@@ -67,3 +67,32 @@ Fin de la partida:
 - ENTER juega otra partida en el mismo modo. ESC vuelve al menu.
 
 Sonidos: un beep corto al comer y una melodia al terminar.
+
+### div0
+
+Provoca una division por cero para probar la excepcion 0.
+
+- Muestra el error en rojo ("Error: division por cero") y luego todos los registros en el momento del error (incluido el RIP).
+- Despues pide apretar una tecla cualquiera y vuelve a la shell.
+
+### invop
+
+Provoca un codigo de operacion invalido para probar la excepcion 6.
+
+- Muestra el error en rojo ("Error: codigo de operacion invalido") y luego todos los registros en el momento del error (incluido el RIP).
+- Despues pide apretar una tecla cualquiera y vuelve a la shell.
+
+### F1 y regs
+
+Sirven para ver los registros del procesador en cualquier momento.
+
+- El F1 sirve para guardar todos los registros del momento en el que se presiona la tecla. Funciona en cualquier momento: escribiendo en la shell, jugando al snake o durante una excepcion.
+- El comando `regs` muestra los ultimos registros guardados con la tecla F1.
+- Si todavia no se apreto F1, `regs` avisa en rojo: "No hay registros guardados: apreta F1 primero".
+
+Ejemplo:
+
+```
+(apretar F1)
+$> regs
+```
