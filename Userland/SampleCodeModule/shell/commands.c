@@ -3,6 +3,7 @@
 #include <string.h>
 #include <syscalls.h>
 #include <snake.h>
+#include <cracker.h>
 
 #define MIN_SCALE 1
 #define MAX_SCALE 4
@@ -30,19 +31,25 @@ static void cmd_invop(int argc, char * argv[]);
 static void cmd_regs(int argc, char * argv[]);
 static void cmd_beep(int argc, char * argv[]);
 static void cmd_snake(int argc, char * argv[]);
+static void cmd_sethash(int argc, char * argv[]);
+static void cmd_gethash(int argc, char * argv[]);
+static void cmd_crack(int argc, char * argv[]);
 
 
 static command_t commands[] = {
-	{ "help",  "Muestra esta lista de comandos",          cmd_help  },
-	{ "clear", "Limpia la pantalla",                      cmd_clear },
-	{ "time",  "Muestra la fecha y hora (UTC-3)",         cmd_time  },
-	{ "zoom",  "zoom in | zoom out: tamano del texto",    cmd_zoom  },
-    { "args",  "Muestra como se separan los argumentos",  cmd_args  },
-	{ "div0",  "Provoca una division por cero",           cmd_div0  },
-	{ "invop", "Provoca un codigo de operacion invalido", cmd_invop },
-	{ "regs",  "Muestra los registros guardados con F1",  cmd_regs  },
-	{ "beep",  "beep [freq] [ms]: suena el parlante",     cmd_beep  },
-	{ "snake", "Juego de la vibora (ESC para salir)",     cmd_snake },
+	{ "help",  "Muestra esta lista de comandos",         	 		cmd_help 	 },
+	{ "clear", "Limpia la pantalla",                     	 		cmd_clear	 },
+	{ "time",  "Muestra la fecha y hora (UTC-3)",        	 		cmd_time 	 },
+	{ "zoom",  "zoom in | zoom out: tamano del texto",   	 		cmd_zoom 	 },
+    { "args",  "Muestra como se separan los argumentos", 	 		cmd_args 	 },
+	{ "div0",  "Provoca una division por cero",          	 		cmd_div0 	 },
+	{ "invop", "Provoca un codigo de operacion invalido",	 		cmd_invop	 },
+	{ "regs",  "Muestra los registros guardados con F1",  	 		cmd_regs 	 },
+	{ "beep",  "beep [freq] [ms]: suena el parlante",      	 		cmd_beep 	 },
+	{ "snake", "Juego de la vibora (ESC para salir)",     	 		cmd_snake 	 },
+	{ "sethash", "sethash <hash>: carga el hash a crackear", 		cmd_sethash },
+	{ "gethash", "Muestra el hash cargado",                  		cmd_gethash },
+	{ "crack", "Busca por fuerza bruta la clave del hash cargado",  cmd_crack },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -183,4 +190,24 @@ static void cmd_beep(int argc, char * argv[]) {
 
 static void cmd_snake(int argc, char * argv[]) {
 	snake_run();
+}
+
+// Guarda en el kernel el hash que despues va a buscar crack (syscall 12)
+static void cmd_sethash(int argc, char * argv[]) {
+	uint64_t hash;
+	if (argc < 2 || !strToUint(argv[1], &hash)) {
+		fprintf(STDERR, "Uso: sethash <hash> (decimal o hexa con 0x)\n");
+		return;
+	}
+	sys_set_hash(hash);
+	printf("Hash cargado: 0x%lx\n", hash);
+}
+
+// Lee el hash guardado en el kernel (syscall 13)
+static void cmd_gethash(int argc, char * argv[]) {
+	printf("Hash: 0x%lx\n", sys_get_hash());
+}
+
+static void cmd_crack(int argc, char * argv[]) {
+	crack();
 }
