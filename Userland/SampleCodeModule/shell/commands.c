@@ -27,7 +27,7 @@ static void cmd_zoom(int argc, char * argv[]);
 static void cmd_args(int argc, char * argv[]);
 static void cmd_div0(int argc, char * argv[]);
 static void cmd_invop(int argc, char * argv[]);
-static void cmd_regs(int argc, char * argv[]);
+static void cmd_inforeg(int argc, char * argv[]);
 static void cmd_beep(int argc, char * argv[]);
 static void cmd_snake(int argc, char * argv[]);
 
@@ -40,7 +40,7 @@ static command_t commands[] = {
     { "args",  "Muestra como se separan los argumentos",  cmd_args  },
 	{ "div0",  "Provoca una division por cero",           cmd_div0  },
 	{ "invop", "Provoca un codigo de operacion invalido", cmd_invop },
-	{ "regs",  "Muestra los registros guardados con F1",  cmd_regs  },
+	{ "inforeg", "Muestra los registros guardados con F1", cmd_inforeg },
 	{ "beep",  "beep [freq] [ms]: suena el parlante",     cmd_beep  },
 	{ "snake", "Juego de la vibora (ESC para salir)",     cmd_snake },
 };
@@ -143,7 +143,7 @@ static void cmd_invop(int argc, char * argv[]) {
 	invalidOpcode();
 }
 
-static void cmd_regs(int argc, char * argv[]) {
+static void cmd_inforeg(int argc, char * argv[]) {
 	registers_t r;                         // Aca el kernel va a copiar el snapshot
 	if (sys_get_registers(&r) == -1) {
 		fprintf(STDERR, "No hay registros guardados: apreta F1 primero\n");

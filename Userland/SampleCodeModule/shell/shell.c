@@ -29,6 +29,9 @@ void shell_run(void) {
 	char line[MAX_LINE];
 	char * argv[MAX_ARGS];
 
+	// la shell tambien arranca de cero despues de una excepcion: el kernel
+	// puede haber quedado con otro zoom, asi que se vuelve al tamano 1
+	sys_set_font_size(1);
 	sys_clear_screen();
 	printf("Bienvenido! Escribi 'help' para ver los comandos.\n\n");
 

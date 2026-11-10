@@ -19,7 +19,7 @@ fd: 0 = stdin (teclado), 1 = stdout (pantalla), 2 = stderr (pantalla, rojo)
 | 4  | sleep         | ms                            | 0                  |
 | 5  | clear_screen  | -                             | 0                  |
 | 6  | set_font_size | scale                         | 0 / -1             |
-| 7  | draw_rect     | x, y, width, height, color    | 0                  |
+| 7  | draw_rect     | x, y, width, height, color    | 0 / -1             |
 | 8  | screen_info   | screen_t *s                   | 0                  |
 | 9  | key_state     | scancode                      | 1 apretada / 0     |
 | 10 | beep          | freq, ms                      | 0 / -1             |
@@ -30,6 +30,9 @@ fd: 0 = stdin (teclado), 1 = stdout (pantalla), 2 = stderr (pantalla, rojo)
 
 Notas:
 - read no bloquea: si no hay teclas devuelve 0. getChar de la libc es el que espera.
+- read y write devuelven -1 si el fd no es valido (read solo acepta 0; write, 1 y 2).
+- draw_rect devuelve -1 si (x, y) queda fuera de la pantalla. Si el rectangulo se pasa del
+  borde, dibuja solo la parte que entra.
 - get_time devuelve UTC.
 - beep no bloquea: prende el parlante y vuelve enseguida; el timer lo apaga despues de ms
   (precision de un tick, ~55 ms). Un beep nuevo reemplaza al anterior. freq 0 o ms 0 apaga el
