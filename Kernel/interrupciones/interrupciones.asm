@@ -10,6 +10,7 @@ GLOBAL _syscallHandler
 GLOBAL _exception0Handler
 GLOBAL _exception6Handler
 EXTERN syscallDispatcher
+EXTERN targetHash
 
 EXTERN irqDispatcher
 EXTERN exceptionDispatcher
@@ -107,6 +108,8 @@ _irq01Handler:
 ; entrada: rax = numero de syscall: rdi, rsi, rdx, r10, r8 = argumentos
 ; salida:  rax = valor de retorno
 _syscallHandler:
+	cmp rax, 13             ; get_hash: camino corto (el cracker la llama millones de veces)
+	je .getHash
 	pushState
 	mov rcx, r10            ; 4to argumento: Linux lo pasa en r10, C lo espera en rcx
 	mov r9, rax             ; 6to argumento de syscallDispatcher: el numero de syscall
@@ -114,6 +117,10 @@ _syscallHandler:
 	mov [rsp + 14*8], rax   ; piso el rax guardado con el valor de retorno
 	popState
 	iretq
+
+.getHash:
+	mov rax, [targetHash]   ; devuelvo el hash directo, sin guardar registros ni pasar por C
+	iretq                   ; solo cambia rax: el resto de los registros queda igual
 
 ; Handler generico de excepciones
 ; El %1 es el numero que le pasamos (0 o 6)
