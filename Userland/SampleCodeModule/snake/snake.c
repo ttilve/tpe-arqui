@@ -227,8 +227,10 @@ static void initPlayers(void) {
 	if (numPlayers == 1) {
 		initPlayer(&players[0], COLS / 2, ROWS / 2, 1, 0);
 	} else {
-		initPlayer(&players[0], COLS * 3 / 4, ROWS * 2 / 3, -1, 0);    // Flechas, a la derecha
-		initPlayer(&players[1], COLS / 4, ROWS / 3, 1, 0);             // WASD o CPU, a la izquierda
+		// Flechas arranca en la posicion de la izquierda girada 180 grados:
+		// los dos tienen las mismas celdas libres adelante, atras, arriba y abajo
+		initPlayer(&players[0], COLS - 1 - COLS / 4, ROWS - 1 - ROWS / 3, -1, 0);    // Flechas, a la derecha
+		initPlayer(&players[1], COLS / 4, ROWS / 3, 1, 0);                           // WASD o CPU, a la izquierda
 	}
 }
 
@@ -343,6 +345,13 @@ static void freeTail(player_t * p) {
 	p->len--;
 }
 
+// deshace freeTail: si la partida termina en este paso, la vibora se ve completa
+static void restoreTail(player_t * p) {
+	p->len++;
+	int tail = (p->head - p->len + 1 + MAX_LEN) % MAX_LEN;
+	occupy(p->body[tail], 1, p->colorBody);
+}
+
 static void advance(player_t * p, point_t newHead) {
 	point_t oldHead = p->body[p->head];
 	p->head = (p->head + 1) % MAX_LEN;
@@ -399,6 +408,9 @@ static int step(void) {
 
 	// 4. si murio uno gana el otro; si murieron los dos es empate
 	if (anyDead) {
+		for (int i = 0; i < numPlayers; i++)    // nadie se movio: vuelven las colas borradas en el paso 2
+			if (!ate[i])
+				restoreTail(&players[i]);
 		winner = -1;
 		if (numPlayers == 2 && dead[0] != dead[1])
 			winner = dead[0] ? 1 : 0;

@@ -1,11 +1,8 @@
 #include <stdint.h>
-#include <string.h>
 #include <lib.h>
 #include <moduleLoader.h>
 #include <console.h>
 #include <videoDriver.h>
-#include <keyboard.h>
-#include <rtc.h>
 #include <idtLoader.h>
 #include <interrupciones.h>
 #define WHITE 0x00FFFFFF
@@ -24,6 +21,19 @@ static void * const sampleDataModuleAddress = (void*)0x500000;
 
 typedef int (*EntryPoint)();
 
+#define TEXT_SCREEN ((uint8_t *) 0xB8000)    // pantalla en modo texto (la que deja Pure64 si falla VESA)
+#define TEXT_COLOR  0x4F                     // letras blancas sobre fondo rojo
+
+// Sin modo grafico no se puede dibujar: aviso en modo texto y freno la maquina
+static void noVideoMode(void) {
+	const char * msg = "Error: no hay un modo de video VESA disponible. Sistema detenido.";
+	for (int i = 0; msg[i] != 0; i++) {
+		TEXT_SCREEN[i * 2] = msg[i];          // cada celda es caracter + color
+		TEXT_SCREEN[i * 2 + 1] = TEXT_COLOR;
+	}
+	while (1)
+		_hlt();
+}
 
 void clearBSS(void * bssAddress, uint64_t bssSize)
 {
@@ -50,6 +60,9 @@ void * initializeKernelBinary()
 	};
 	loadModules(&endOfKernelBinary, moduleAddresses);
 	clearBSS(&bss, &endOfKernel - &bss);
+
+	if (!videoModeOk())
+		noVideoMode();
 
 	consoleClear();
 

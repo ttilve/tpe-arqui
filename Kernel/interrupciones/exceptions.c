@@ -10,13 +10,13 @@
 #define ZERO_DIVISION  0
 #define INVALID_OPCODE 6
 
-#define USERLAND_ADDRESS 0x400000 // Esto es donde yo quieor que arranque el userland (la shell)
+#define USERLAND_ADDRESS 0x400000 // Esto es donde yo quiero que arranque el userland (la shell)
 
 // Esta en kernel.c y devuelve el comienzo de la pila del kernel
 void * getStackBase();
 
 
-// Imprime una línea tipo "RAX: 0x1234"
+// Imprime una linea tipo "RAX: 0x1234"
 static void printRegister(const char * name, uint64_t value) {
 	consolePrint(name, WHITE);
 	consolePrint(": 0x", WHITE);
@@ -25,7 +25,7 @@ static void printRegister(const char * name, uint64_t value) {
 }
 
 // La llama el handler en asm
-// exception = rdi = qué excepción fue
+// exception = rdi = que excepcion fue
 // regs      = rsi = tope de la pila, donde empiezan los registros guardados
 void exceptionDispatcher(uint64_t exception, stackRegisters_t * regs) {
 	consoleNewline();
@@ -59,11 +59,14 @@ void exceptionDispatcher(uint64_t exception, stackRegisters_t * regs) {
 	printRegister("RSP", regs->rsp);
 	printRegister("SS ", regs->ss);
 
-	consolePrint("Presione una tecla para volver a la shell", RED);
+	consolePrint("Presione ENTER para volver a la shell", RED);
 	consoleNewline();
+	// Vacio el buffer: lo que se tipeo antes del error no cuenta como respuesta
+	while (keyboard_getChar() != 0)
+		;
 	// Durante la excepcion las interrupciones estan apagadas: las prendemos
-	// para que el teclado funcione, y esperamos hasta que llegue una tecla.
-	while (keyboard_getChar() == 0)
+	// para que el teclado funcione, y esperamos hasta que llegue un ENTER.
+	while (keyboard_getChar() != '\n')
 		_hlt();
 
 	// Volver a la shell: cambiamos lo que iretq va a leer de la pila

@@ -1,31 +1,19 @@
-x64BareBones is a basic setup to develop operating systems for the Intel 64 bits architecture.
+TPE Arquitectura de Computadoras - ITBA
 
-The final goal of the project is to provide an entry point for a kernel and the possibility to load extra binary modules separated from the main kernel.
+Kernel de 64 bits basado en x64BareBones (https://github.com/alejoaquili/x64BareBones),
+con shell, juego Snake y Kernel Cracker.
 
-Environment setup:
-1- Install the following packages before building the Toolchain and Kernel:
+Documentacion (carpeta Docs/):
 
-nasm qemu gcc make
+  Docs/manual.md     Manual de usuario: como crear el contenedor de Docker, compilar,
+                     correr en QEMU, grabar el pendrive y usar cada comando.
+  Docs/informe.md    Informe tecnico: diseno, pros y contras, aspectos tecnicos.
+  Docs/syscalls.md   Syscalls (int 80h): numeros, argumentos y retornos.
 
-2- Build the Toolchain
+Resumen rapido (detalle en Docs/manual.md):
 
-Execute the following commands on the x64BareBones project directory:
+  docker run -d -v "$PWD":/root/tpe --name tps -it agodio/itba-so:2.0    (una sola vez)
+  ./compile.sh && docker exec tps chown -R $(id -u):$(id -g) /root/tpe
+  ./run.sh
 
-  user@linux:$ cd Toolchain
-  user@linux:$ make all
-
-3- Build the Kernel
-
-From the x64BareBones project directory run:
-
-  user@linux:$ make all
-
-4- Run the kernel
-
-From the x64BareBones project directory run:
-
-  user@linux:$ ./run.sh
-
-
-Author: Rodrigo Rearden (RowDaBoat)
-Collaborator: Augusto Nizzo McIntosh
+La imagen booteable queda en Image/x64BareBonesImage.img.
