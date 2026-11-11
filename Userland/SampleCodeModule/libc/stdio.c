@@ -13,7 +13,7 @@ void putChar(char c) {
 char getChar(void) {
 	char c;
 	while (sys_read(STDIN, &c, 1) == 0)
-		;
+		sys_sleep(0);       // duerme la CPU hasta la proxima interrupcion en vez de preguntar sin parar
 	return c;
 }
 

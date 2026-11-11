@@ -56,7 +56,7 @@ SECTION .text
 %endmacro
 
 ; handler generico para las IRQ del PIC maestro
-; %1 = número de IRQ
+; %1 = numero de IRQ
 %macro irqHandlerMaster 1
 	pushState
 

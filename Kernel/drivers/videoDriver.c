@@ -68,11 +68,14 @@ void drawChar(char c, uint32_t color, uint64_t x, uint64_t y, uint64_t scale) {
                 drawRect(color, x + col * scale, y + row * scale, scale, scale);
 }
 
-void drawString(const char * str, uint32_t color, uint64_t x, uint64_t y, uint64_t scale) {
-    for (int i = 0; str[i] != 0; i++)
-        drawChar(str[i], color, x + i * modernDos_inf.width * scale, y, scale);
-}
 
+// Si Pure64 no pudo poner un modo VESA, framebuffer queda en 0 o con datos que no sirven:
+// dibujar ahi pisaria la IDT, que esta en la direccion 0
+int videoModeOk(void) {
+    return VBE_mode_info->framebuffer != 0
+        && VBE_mode_info->width != 0 && VBE_mode_info->height != 0
+        && (VBE_mode_info->bpp == 24 || VBE_mode_info->bpp == 32);
+}
 
 uint64_t getScreenWidth(void)  { return VBE_mode_info->width; }
 uint64_t getScreenHeight(void) { return VBE_mode_info->height; }

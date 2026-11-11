@@ -11,7 +11,6 @@ void consoleClear(void);
 void consoleSetScale(uint64_t newScale);
 
 void consolePrintBase(uint64_t value, uint32_t base, uint32_t color);
-void consolePrintDec(uint64_t value, uint32_t color);
 void consolePrintHex(uint64_t value, uint32_t color);
 
 #endif

@@ -15,11 +15,11 @@ Kernel/
   drivers/         video, consola, teclado, rtc, sonido
   interrupciones/  idt, handlers en asm, irq dispatcher, timer, excepciones,
                    registros (F1), syscalls
-  asm/             inb, outb, cpuid
+  asm/             inb, outb, cpuid, rdtsc
   include/         headers del kernel (la fuente esta en modernDos.h)
 
 Userland/SampleCodeModule/
-  asm/             wrappers de syscalls, exceptions.asm, rdtsc.asm
+  asm/             wrappers de syscalls, exceptions.asm
   libc/            stdio, string
   shell/           shell y comandos
   snake/           juego
@@ -33,9 +33,13 @@ Userland nunca incluye headers de Kernel. Toda comunicacion pasa por int 80h.
 
 Ver `Docs/syscalls.md`.
 
-- read no bloquea, para que el juego no se congele esperando teclas. La espera la hace getChar en la libc.
+- read no bloquea, para que el juego no se congele esperando teclas. La espera la hace getChar en la libc: mientras no hay teclas llama a sleep(0), que duerme la CPU (hlt) hasta la proxima interrupcion. Asi no ocupa la CPU preguntando sin parar.
 - No hay syscall de pixel individual: cada int 80h tiene un costo y dibujar pixel por pixel desde userland seria muy lento. Se dibuja con rectangulos.
-- get_time devuelve UTC. La conversion a hora local la hace la shell.
+- get_time devuelve UTC. La conversion a hora local la hace la shell. El driver del RTC lee el
+  registro B: si el bit 2 esta en 0 los valores vienen en BCD y los convierte, y si el bit 1 esta
+  en 0 la hora viene en formato de 12 horas (bit 7 = PM) y la pasa a 0-23.
+- Las syscalls que reciben un puntero devuelven -1 si es nulo: la IDT esta en la direccion 0 y
+  escribir ahi la romperia. No se valida que el puntero apunte a memoria del userland.
 
 ### Video
 
@@ -70,7 +74,12 @@ Contras:
 
 - putPixel recalcula el offset en cada pixel: dibujar rectangulos grandes es lento.
 - El scroll copia toda la pantalla.
-- Si la placa no soporta ninguno de los modos de la lista, no hay video.
+- Si la placa no soporta ninguno de los modos de la lista, no hay video. Pure64 deja la
+  pantalla en modo texto y el framebuffer en 0: dibujar ahi pisaria la IDT. Por eso el kernel,
+  antes de dibujar, revisa que el modo sea valido (framebuffer, ancho y alto distintos de 0,
+  24 o 32 bits por pixel). Si no lo es, escribe un error en la memoria de modo texto (0xB8000)
+  y frena la maquina. Lo probamos en QEMU con una placa de 1 MB de memoria de video, donde no
+  entra ninguno de los modos.
 
 ### Teclado
 
@@ -79,8 +88,10 @@ Contras:
 
 ### Excepciones
 
-Se manejan la 0 (division por cero) y la 6 (codigo de operacion invalido). Sus filas de la IDT
-apuntan a `_exception0Handler` y `_exception6Handler` (`Kernel/interrupciones/interrupciones.asm`).
+Se manejan la 0 (division por cero) y la 6 (codigo de operacion invalido), que son las que pide
+el enunciado. Sus filas de la IDT apuntan a `_exception0Handler` y `_exception6Handler`
+(`Kernel/interrupciones/interrupciones.asm`). Las demas excepciones no se manejan: quedan en el
+handler que deja Pure64, que frena la maquina.
 
 Los dos handlers salen de una macro: la IDT necesita una direccion distinta por excepcion. Los dos hacen estos pasos:
 
@@ -99,9 +110,10 @@ dispatcher cambia en la pila RIP = 0x400000 (donde empieza el userland) y RSP = 
 stack (una pila nueva). Despues el handler hace popState + iretq y la shell arranca de cero.
 Como la shell arranca de cero, se pierde lo que habia en pantalla antes del error.
 
-Antes de volver espera una tecla: la shell borra la pantalla al arrancar y sin la espera no se
-llega a leer el error. Durante la excepcion las interrupciones estan apagadas (IF = 0), asi que
-se espera con `_hlt` (sti + hlt) para que el teclado pueda avisar.
+Antes de volver espera un ENTER: la shell borra la pantalla al arrancar y sin la espera no se
+llega a leer el error. Primero vacia el buffer del teclado, para que lo que se tipeo antes del
+error no cuente como respuesta. Durante la excepcion las interrupciones estan apagadas (IF = 0),
+asi que se espera con `_hlt` (sti + hlt) para que el teclado pueda avisar.
 
 **Comandos de prueba.** div0 e invop estan en asm (`Userland/SampleCodeModule/asm/exceptions.asm`).
 En C, el compilador cambio la division por comparaciones y la excepcion nunca salto: dividir por
@@ -121,9 +133,15 @@ La consigna pide ver los registros "en cualquier momento". Como grupo, elegimos 
 Por que una copia: cuando se escribe `inforeg`, los registros son los de la shell ejecutando el
 comando. La copia conserva los del instante elegido.
 
+Que se guarda: los registros de lo que estaba ejecutando la CPU cuando llego la IRQ1. Si la
+shell esta esperando una tecla, o el snake esta entre paso y paso, la CPU esta dormida en el
+hlt de la syscall sleep: el RIP es del kernel y R9 tiene el numero de syscall. Durante `crack`
+la CPU esta en el userland y el RIP es del userland. Durante una excepcion se guarda el estado
+del kernel esperando el ENTER; los registros del error ya los muestra la excepcion.
+
 Hay dos structs: `stackRegisters_t` (orden de la pila) y `registers_t` (lo que recibe el userland).
-`registers_t` esta repetido en `Userland/include/syscalls.h` porque el userland no incluye headers
-del kernel. Los dos tienen que coincidir campo por campo.
+`registers_t` esta repetido en `Userland/SampleCodeModule/include/syscalls.h` porque el userland
+no incluye headers del kernel. Los dos tienen que coincidir campo por campo.
 
 ## Aspectos tecnicos
 
@@ -197,7 +215,14 @@ al azar la k-esima celda libre: siempre termina, aunque la grilla este casi llen
 1. Calcula las cabezas nuevas de todos (la computadora elige su direccion aca).
 2. Libera la cola de los que no comen: se puede entrar donde habia una cola.
 3. Chequea todos los choques, incluido cabeza contra cabeza.
-4. Si murio uno gana el otro; si murieron los dos, empate. Si no, mueve a todos.
+4. Si murio uno gana el otro; si murieron los dos, empate. Como nadie se mueve, se vuelven a
+   dibujar las colas liberadas en el paso 2: la vibora queda completa en la pantalla final.
+   Si no murio nadie, mueve a todos.
+
+**Posiciones iniciales.** Con dos jugadores, la vibora de la derecha arranca en la posicion de la
+de la izquierda girada 180 grados: cabezas en (10, 10) y (29, 19) en la grilla de 40x30. Las dos
+tienen 29 celdas libres hasta la pared de adelante, 7 detras de la cola y la misma distancia a
+los bordes de arriba y abajo. Si nadie toca nada, chocan en el mismo paso y es empate.
 
 **Jugador de la computadora (greedy).** Mira solo el paso siguiente. Entre las direcciones que
 no la matan elige, en orden: no entrar en una celda sin vecinos libres, acercarse a la comida
@@ -237,28 +262,41 @@ Cosas que no pide el enunciado y agregamos:
   grilla llena, melodias al ganar y al perder.
 - `run.sh` elige el audio segun el sistema (CoreAudio en Mac, PulseAudio en Linux) y
   `NOAUDIO=1` corre sin sonido.
-- `compile.sh`: compila en el contenedor de Docker con un solo comando.
+- `compile.sh`: compila en el contenedor de Docker con un solo comando. `make all` tambien
+  compila el Toolchain (el empaquetador de modulos), asi un clon nuevo del repo compila sin pasos
+  extra.
 
 ## Kernel Cracker: optimizaciones
 
 Codigo en `Userland/SampleCodeModule/cracker/`. `sethash` guarda el hash objetivo en el kernel
-(syscall 12). `crack` prueba las claves de 5 letras de `aaaaa` a `zzzzz` con 5 for anidados
-desde 'a', y en cada intento pide el hash al kernel por int 80h (syscall 13), como pide el
-enunciado.
+(syscall 12). `crack [version] [N]` prueba las claves de N letras desde `aa...a` hasta `zz...z`
+(con N = 5, que es el valor por defecto, de `aaaaa` a `zzzzz`), y en cada intento pide el hash al
+kernel por int 80h (syscall 13), como pide el enunciado.
+
+**N letras: bucles anidados con recursion.** Con N fijo alcanzan N for anidados, pero con N
+variable no se puede escribir la cantidad de for en el codigo. Cada llamada recursiva es el for
+de una letra: la llamada para la posicion `pos` recorre de 'a' a 'z' y, por cada letra, llama a
+la de `pos + 1`. Con N letras quedan N for anidados, cada uno desde 'a'. La profundidad es N,
+asi que la pila no crece mas que N llamadas. N va de 1 a 6: con 6 letras son 308.915.776
+intentos (el peor caso, `zzzzzz`, tardo 134 segundos en QEMU con la V4) y con 7 serian 26 veces
+mas (estimado: cerca de una hora).
 
 **Medicion con rdtsc.** rdtsc devuelve los ciclos de CPU desde que arranco la maquina (edx:eax).
 Para pasar a segundos hace falta saber cuantos ciclos hay por segundo: se cuentan durante 18
 ticks del timer y se corrige porque el timer da 18.2 por segundo. Despues,
-segundos = ciclos / ciclos por segundo. rdtsc se ejecuta en userland: es una instruccion de la
-CPU, no un dispositivo, y llamarla por syscall le sumaria el costo de la syscall a la medicion.
+segundos = ciclos / ciclos por segundo. El userland no ejecuta rdtsc: lo pide con la syscall 16,
+que ejecuta la instruccion en el kernel (`readTsc` en `Kernel/asm/libasm.asm`). Asi se respeta
+que el userland no acceda al hardware. Se llama 2 veces por medicion (al empezar y al terminar):
+el costo de esas 2 syscalls es de microsegundos, despreciable frente a los segundos que se miden.
 
-**Versiones.** `crack N` corre la version N, asi se puede comparar en vivo:
+**Versiones.** `crack V` corre la version V, asi se puede comparar en vivo:
 
-1. **Hash entero.** Calcula la funcion de la catedra completa para cada palabra: 5 pasos de
+1. **Hash entero.** Calcula la funcion de la catedra completa para cada palabra: N pasos de
    `h * 33 + c` por intento.
 2. **Hash por prefijos.** Cada for calcula el hash de su prefijo una sola vez y se lo pasa al de
-   adentro. Ademas, de `????a` a `????b` el hash sube exactamente 1: el for de adentro solo
-   suma 1. Queda 1 suma por intento en vez de 5 multiplicaciones.
+   adentro (en la recursion, como parametro). Ademas, de `????a` a `????b` el hash sube
+   exactamente 1: el for de adentro solo suma 1. Queda 1 suma por intento en vez de N
+   multiplicaciones.
 3. **Camino corto de get_hash.** `_syscallHandler` compara rax con 13 al entrar: si es get_hash
    devuelve `targetHash` en rax y hace iretq, sin pushState, sin popState y sin pasar por C.
    Solo toca rax, asi que sigue respetando que las syscalls preservan los demas registros.
@@ -269,22 +307,28 @@ CPU, no un dispositivo, y llamarla por syscall le sumaria el costo de la syscall
    quedan en registros en vez de la pila. La llamada a get_hash no se puede sacar del for porque
    esta en asm y el compilador no sabe que devuelve.
 
-Tiempos para el peor caso (`zzzzz`, 11.881.376 intentos), en QEMU sin aceleracion:
+Tiempos para el peor caso (`zzzzz`, 11.881.376 intentos), en QEMU sin aceleracion. Cada valor es
+la mediana de 3 corridas:
 
 | Version | Cambio | Tiempo (s) | Mejora vs. anterior |
 |---------|--------|------------|---------------------|
-| 1 | hash entero, get_hash por C | 6.984 | - |
-| 2 | hash por prefijos | 6.100 | 13% |
-| 3 | camino corto de get_hash en asm | 5.273 | 14% |
-| 4 | compilado con -O2 | 5.048 | 4% |
+| 1 | hash entero, get_hash por C | 7.058 | - |
+| 2 | hash por prefijos | 6.083 | 14% |
+| 3 | camino corto de get_hash en asm | 5.455 | 10% |
+| 4 | compilado con -O2 | 5.291 | 3% |
+
+Entre corridas de la misma version los tiempos varian hasta un 10% (depende de la carga de la
+computadora que corre QEMU). Las mejoras de la V2 y la V3 se repiten en todas las corridas; la de
+la V4 es mas chica que esa variacion, asi que no se puede asegurar.
 
 El tiempo que queda es casi todo el de la int 80h: entrar y salir de la interrupcion cuesta mucho
-mas que el hash. En QEMU sin aceleracion las interrupciones se emulan y pesan todavia mas; en una
-PC real las diferencias entre versiones deberian ser mayores.
+mas que el hash. Solo medimos en QEMU sin aceleracion, donde las interrupciones se emulan; no
+medimos en una PC real.
 
 Pros:
 
-- La V2 y la V3 no cambian el resultado ni la cantidad de syscalls: solo bajan el costo de cada una.
+- La V2 y la V3 no cambian el resultado ni la cantidad de syscalls. La V2 baja el costo del hash
+  (1 suma en vez de N multiplicaciones) y la V3 baja el costo de cada syscall (camino corto).
 - El camino corto no cambia la interfaz: el userland llama a get_hash igual que antes.
 
 Contras:
@@ -292,6 +336,9 @@ Contras:
 - El camino corto es un caso especial en el handler: cada syscall paga una comparacion mas.
 - La syscall 15 existe solo para medir.
 - La V4 repite el codigo de la V3 en otro archivo para poder compilarlo distinto.
+- La recursion agrega una llamada a funcion por cada prefijo. Pasa una vez cada 26 intentos
+  (el ultimo for no es recursivo), asi que pesa poco frente a las syscalls.
+- N esta limitado a 6 para que la busqueda termine en un tiempo razonable.
 
 ## Codigo de terceros
 

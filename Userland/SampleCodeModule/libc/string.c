@@ -54,6 +54,8 @@ int strToUint(const char * s, uint64_t * out) {
 		int d = digitValue(*s);
 		if (d < 0 || (uint64_t) d >= base)
 			return 0;
+		if (value > (UINT64_MAX - d) / base)    // value * base + d no entra en 64 bits
+			return 0;
 		value = value * base + d;
 	}
 	*out = value;

@@ -12,7 +12,7 @@ divisionByZero:
     div rcx         ; rax / rcx (el divisor es 0, deberia saltar la excepcion)
     ret
 
-; Ejecuta ud2: se supone que es una funcion que Intel define como siempre INVALIDA para probar estos casos
+; Ejecuta ud2: es una instruccion que Intel define como siempre INVALIDA para probar estos casos
 ; La CPU no la reconoce y salta a la excepcion 6 de la IDT
 invalidOpcode:
 	ud2

@@ -16,8 +16,6 @@
 #define MIN_FREQ 20       // con menos el divisor no entra en 16 bits
 #define MAX_FREQ 20000
 
-#define TICKS_PER_SECOND 18
-
 static uint8_t playing = 0;
 static uint64_t stopTick = 0;   // tick en el que hay que apagar
 

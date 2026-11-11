@@ -27,3 +27,4 @@ SYSCALL_WRAPPER sys_set_hash,      12
 SYSCALL_WRAPPER sys_get_hash,      13
 SYSCALL_WRAPPER sys_draw_text,     14
 SYSCALL_WRAPPER sys_get_hash_slow, 15
+SYSCALL_WRAPPER sys_rdtsc,         16

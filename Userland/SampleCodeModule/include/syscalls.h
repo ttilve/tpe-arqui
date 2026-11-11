@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#define TICKS_PER_SECOND 18    // get_ticks avanza 18.2 veces por segundo (timer del kernel)
+
 typedef struct {
 	uint8_t  seconds;
 	uint8_t  minutes;
@@ -39,5 +41,6 @@ int64_t  sys_set_hash(uint64_t hash);
 uint64_t sys_get_hash(void);
 uint64_t sys_get_hash_slow(void);   // igual que get_hash, sin el camino corto (para comparar)
 int64_t  sys_draw_text(uint64_t x, uint64_t y, const char * str, uint64_t color, uint64_t scale);
+uint64_t sys_rdtsc(void);           // ciclos de CPU (el kernel ejecuta rdtsc)
 
 #endif

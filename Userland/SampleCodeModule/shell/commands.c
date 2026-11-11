@@ -50,7 +50,7 @@ static command_t commands[] = {
 	{ "snake",   "Juego de la vibora (ESC para salir)",     cmd_snake   },
 	{ "sethash", "sethash <hash>: carga el hash a crackear", cmd_sethash },
 	{ "gethash", "Muestra el hash cargado",                 cmd_gethash },
-	{ "crack",   "crack [1-4]: busca la clave (4 = la mas rapida)", cmd_crack },
+	{ "crack",   "crack [1-4] [N]: busca la clave de N letras (4 = la mas rapida)", cmd_crack },
 };
 
 #define COMMAND_COUNT (sizeof(commands) / sizeof(commands[0]))
@@ -88,7 +88,7 @@ static int daysInMonth(int month, int year) {
 	return days[month - 1];
 }
 
-// El RTC da UTC: se pasa a UTC-3, corrigiendo el día si se cruza la medianoche.
+// El RTC da UTC: se pasa a UTC-3, corrigiendo el dia si se cruza la medianoche.
 static void cmd_time(int argc, char * argv[]) {
 	rtc_time_t t;
 	sys_get_time(&t);
@@ -157,24 +157,24 @@ static void cmd_inforeg(int argc, char * argv[]) {
 		fprintf(STDERR, "No hay registros guardados: apreta F1 primero\n");
 		return;
 	}
-	printf("RAX: 0x%lx\n", r.rax);
-	printf("RBX: 0x%lx\n", r.rbx);
-	printf("RCX: 0x%lx\n", r.rcx);
-	printf("RDX: 0x%lx\n", r.rdx);
-	printf("RSI: 0x%lx\n", r.rsi);
-	printf("RDI: 0x%lx\n", r.rdi);
-	printf("RBP: 0x%lx\n", r.rbp);
-	printf("RSP: 0x%lx\n", r.rsp);
-	printf("R8 : 0x%lx\n", r.r8);
-	printf("R9 : 0x%lx\n", r.r9);
-	printf("R10: 0x%lx\n", r.r10);
-	printf("R11: 0x%lx\n", r.r11);
-	printf("R12: 0x%lx\n", r.r12);
-	printf("R13: 0x%lx\n", r.r13);
-	printf("R14: 0x%lx\n", r.r14);
-	printf("R15: 0x%lx\n", r.r15);
-	printf("RIP: 0x%lx\n", r.rip);
-	printf("RFLAGS: 0x%lx\n", r.rflags);
+	printf("RAX: 0x%lX\n", r.rax);
+	printf("RBX: 0x%lX\n", r.rbx);
+	printf("RCX: 0x%lX\n", r.rcx);
+	printf("RDX: 0x%lX\n", r.rdx);
+	printf("RSI: 0x%lX\n", r.rsi);
+	printf("RDI: 0x%lX\n", r.rdi);
+	printf("RBP: 0x%lX\n", r.rbp);
+	printf("RSP: 0x%lX\n", r.rsp);
+	printf("R8 : 0x%lX\n", r.r8);
+	printf("R9 : 0x%lX\n", r.r9);
+	printf("R10: 0x%lX\n", r.r10);
+	printf("R11: 0x%lX\n", r.r11);
+	printf("R12: 0x%lX\n", r.r12);
+	printf("R13: 0x%lX\n", r.r13);
+	printf("R14: 0x%lX\n", r.r14);
+	printf("R15: 0x%lX\n", r.r15);
+	printf("RIP: 0x%lX\n", r.rip);
+	printf("RFLAGS: 0x%lX\n", r.rflags);
 }
 
 // beep no bloquea: el prompt vuelve enseguida y el timer apaga el sonido
@@ -196,25 +196,34 @@ static void cmd_snake(int argc, char * argv[]) {
 // Guarda en el kernel el hash que despues va a buscar crack (syscall 12)
 static void cmd_sethash(int argc, char * argv[]) {
 	uint64_t hash;
-	if (argc < 2 || !strToUint(argv[1], &hash)) {
+	if (argc < 2) {
 		fprintf(STDERR, "Uso: sethash <hash> (decimal o hexa con 0x)\n");
 		return;
 	}
+	if (!strToUint(argv[1], &hash)) {
+		fprintf(STDERR, "Hash invalido: tiene que ser un numero de hasta 64 bits (decimal o hexa con 0x)\n");
+		return;
+	}
 	sys_set_hash(hash);
-	printf("Hash cargado: 0x%lx\n", hash);
+	printf("Hash cargado: 0x%lX\n", hash);
 }
 
 // Lee el hash guardado en el kernel (syscall 13)
 static void cmd_gethash(int argc, char * argv[]) {
-	printf("Hash: 0x%lx\n", sys_get_hash());
+	printf("Hash: 0x%lX\n", sys_get_hash());
 }
 
-// crack [version]: sin argumento usa la 4 (la mas rapida)
+// crack [version] [N]: sin argumentos usa la 4 (la mas rapida) y claves de 5 letras
 static void cmd_crack(int argc, char * argv[]) {
 	uint64_t version = 4;
+	uint64_t len = DEFAULT_LEN;
 	if (argc > 1 && (!strToUint(argv[1], &version) || version < 1 || version > 4)) {
-		fprintf(STDERR, "Uso: crack [1-4]\n");
+		fprintf(STDERR, "Uso: crack [1-4] [N]\n");
 		return;
 	}
-	crack(version);
+	if (argc > 2 && (!strToUint(argv[2], &len) || len < 1 || len > MAX_LEN)) {
+		fprintf(STDERR, "N tiene que estar entre 1 y %d\n", MAX_LEN);
+		return;
+	}
+	crack(version, len);
 }

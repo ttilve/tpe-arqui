@@ -59,9 +59,6 @@ void consolePrintBase(uint64_t value, uint32_t base, uint32_t color) {
     consolePrint(buffer, color);
 }
 
-void consolePrintDec(uint64_t value, uint32_t color) { 
-    consolePrintBase(value, 10, color); 
-}
 void consolePrintHex(uint64_t value, uint32_t color) { 
     consolePrintBase(value, 16, color); 
 }

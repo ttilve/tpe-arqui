@@ -9,5 +9,6 @@ uint32_t uintToBase(uint64_t value, char * buffer, uint32_t base);
 char *cpuVendor(char *result);
 uint8_t inb(uint16_t port);
 void outb(uint16_t port, uint8_t value);
+uint64_t readTsc(void);    // contador de ciclos (rdtsc)
 
 #endif
